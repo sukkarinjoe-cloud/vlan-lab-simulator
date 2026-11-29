@@ -1,0 +1,1791 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cisco Packet Tracer 9.0.1 — เกมจำลองการสร้างระบบเครือข่าย VLAN เบื้องต้น</title>
+<meta name="description" content="เกมจำลองการสร้างและตั้งค่าระบบเครือข่าย VLAN 802.1Q เบื้องต้น อ้างอิง Cisco Packet Tracer 9.0.1 พร้อมหน้าจอ CLI และระบบทดสอบแพ็กเก็ต ICMP">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<style>
+  body {
+    font-family: 'Noto Sans Thai', 'Inter', sans-serif;
+    background-color: #090E1A;
+    color: #E2E8F0;
+    overflow-x: hidden;
+  }
+  .mono {
+    font-family: 'JetBrains Mono', monospace;
+  }
+  #topologyCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: manipulation;
+  }
+  .cli-scroll::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .cli-scroll::-webkit-scrollbar-track {
+    background: #0B1120;
+  }
+  .cli-scroll::-webkit-scrollbar-thumb {
+    background: #334155;
+    border-radius: 3px;
+  }
+  @keyframes pulseGlow {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(20, 184, 166, 0.45); }
+    50% { box-shadow: 0 0 0 6px rgba(20, 184, 166, 0); }
+  }
+  .mission-active {
+    animation: pulseGlow 2.2s infinite;
+  }
+</style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Header Bar -->
+  <header class="bg-slate-900/95 border-b border-slate-800 px-4 py-3 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-teal-600/20 border border-teal-500/40 flex items-center justify-center text-teal-400 font-bold mono text-sm">
+          PT9
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-slate-100 leading-tight">
+            VLAN Lab Simulator <span class="text-teal-400 font-semibold text-sm mono">v9.0.1</span>
+          </h1>
+          <p class="text-xs text-slate-400">เกมจำลองการสร้างระบบเครือข่าย VLAN 802.1Q อ้างอิง Cisco Packet Tracer</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+        <div class="flex items-center gap-2 bg-slate-800/80 border border-slate-700 rounded-lg px-3 py-1.5">
+          <span class="text-xs text-slate-400">คะแนน</span>
+          <span id="scoreDisplay" class="mono text-sm font-bold text-teal-400">0</span>
+          <span class="text-xs text-slate-500">/ 100</span>
+        </div>
+        <div class="flex items-center gap-2 bg-slate-800/80 border border-slate-700 rounded-lg px-3 py-1.5">
+          <span class="text-xs text-slate-400">ด่าน</span>
+          <span id="missionBadge" class="mono text-sm font-bold text-indigo-400">1 / 4</span>
+        </div>
+        <button id="soundToggleBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition">
+          เสียง: เปิด
+        </button>
+        <button id="summaryModalBtn" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-xs font-medium text-emerald-200 transition">
+          สรุปผลผู้เรียน
+        </button>
+        <button id="guideModalBtn" type="button" class="px-3 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-xs font-medium text-indigo-200 transition">
+          คู่มือภารกิจ
+        </button>
+        <button id="resetGameBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-900/50 border border-slate-700 hover:border-rose-500/40 text-xs font-medium text-slate-300 transition">
+          เริ่มใหม่
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mission Progress Strip -->
+  <section class="bg-slate-900/60 border-b border-slate-800/80 px-4 py-2.5">
+    <div class="max-w-7xl mx-auto grid grid-cols-2 lg:grid-cols-4 gap-2" id="missionStepsBar">
+      <button type="button" data-step="1" class="mission-btn text-left px-3 py-2 rounded-lg border transition">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-teal-300">ด่าน 1 · เชื่อมสายสัญญาณ</span>
+          <span id="stepStatus1" class="mono text-xs text-slate-400">0/5</span>
+        </div>
+        <p class="text-[11px] text-slate-400 mt-0.5 truncate">เลือกสายตรง/สายไขว้ให้ถูกคู่</p>
+      </button>
+      <button type="button" data-step="2" class="mission-btn text-left px-3 py-2 rounded-lg border transition">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-indigo-300">ด่าน 2 · สร้าง VLAN &amp; Access</span>
+          <span id="stepStatus2" class="mono text-xs text-slate-400">0/4</span>
+        </div>
+        <p class="text-[11px] text-slate-400 mt-0.5 truncate">ตั้งค่า VLAN 10, 20 บน SW-FL1/2</p>
+      </button>
+      <button type="button" data-step="3" class="mission-btn text-left px-3 py-2 rounded-lg border transition">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-amber-300">ด่าน 3 · 802.1Q Trunk</span>
+          <span id="stepStatus3" class="mono text-xs text-slate-400">0/2</span>
+        </div>
+        <p class="text-[11px] text-slate-400 mt-0.5 truncate">Gi0/1 Trunk + Native VLAN 99</p>
+      </button>
+      <button type="button" data-step="4" class="mission-btn text-left px-3 py-2 rounded-lg border transition">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-emerald-300">ด่าน 4 · ทดสอบ PDU (Ping)</span>
+          <span id="stepStatus4" class="mono text-xs text-slate-400">0/3</span>
+        </div>
+        <p class="text-[11px] text-slate-400 mt-0.5 truncate">พิสูจน์การแยกวงและแท็ก 802.1Q</p>
+      </button>
+    </div>
+  </section>
+
+  <!-- Student Roster Bar (3 Optional Name Fields) -->
+  <section class="bg-slate-900/40 border-b border-slate-800/80 px-4 py-2.5">
+    <div class="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center gap-2.5">
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="text-xs font-semibold text-slate-200">รายชื่อนักเรียน</span>
+        <span class="text-[11px] text-slate-400">(ไม่บังคับกรอกครบ 3 ช่อง)</span>
+      </div>
+      <div class="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <input id="studentName1" type="text" maxlength="80" placeholder="คนที่ 1: ชื่อ-นามสกุล (ไม่บังคับ)" aria-label="ชื่อ-นามสกุลนักเรียนคนที่ 1" class="w-full bg-slate-950/90 border border-slate-700/90 focus:border-teal-500 rounded-lg px-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none transition">
+        <input id="studentName2" type="text" maxlength="80" placeholder="คนที่ 2: ชื่อ-นามสกุล (ไม่บังคับ)" aria-label="ชื่อ-นามสกุลนักเรียนคนที่ 2" class="w-full bg-slate-950/90 border border-slate-700/90 focus:border-teal-500 rounded-lg px-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none transition">
+        <input id="studentName3" type="text" maxlength="80" placeholder="คนที่ 3: ชื่อ-นามสกุล (ไม่บังคับ)" aria-label="ชื่อ-นามสกุลนักเรียนคนที่ 3" class="w-full bg-slate-950/90 border border-slate-700/90 focus:border-teal-500 rounded-lg px-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none transition">
+      </div>
+      <span id="studentCountBadge" class="mono text-[11px] text-slate-400 shrink-0">ผู้เรียน: 0 คน</span>
+    </div>
+  </section>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+    <!-- Left Column: Interactive Packet Tracer Canvas + Toolbar (7 cols) -->
+    <div class="lg:col-span-7 flex flex-col gap-3">
+      <!-- Active Mission Banner -->
+      <div id="missionBanner" class="bg-slate-900 border border-slate-700/80 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="inline-block w-2 h-2 rounded-full bg-teal-400"></span>
+            <h2 id="missionTitle" class="text-sm font-bold text-slate-100">ด่าน 1: เชื่อมสายสัญญาณให้ครบ 5 เส้น</h2>
+          </div>
+          <p id="missionDesc" class="text-xs text-slate-300 mt-1">เลือกเครื่องมือสายด้านล่าง แล้วคลิกอุปกรณ์ต้นทางและปลายทาง (PC–Switch ใช้สายตรง, Switch–Switch ใช้สายไขว้)</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="autoWireBtn" type="button" class="px-3 py-1.5 rounded-lg bg-teal-600/20 hover:bg-teal-600/35 border border-teal-500/40 text-xs font-medium text-teal-200 transition">
+            ช่วยต่อสายอัตโนมัติ
+          </button>
+        </div>
+      </div>
+
+      <!-- Canvas Container -->
+      <div class="relative bg-slate-950 border border-slate-800 rounded-xl overflow-hidden shadow-lg" style="height: 390px;">
+        <canvas id="topologyCanvas"></canvas>
+
+        <!-- Mode Indicator Overlay -->
+        <div class="absolute top-3 left-3 flex items-center gap-2 pointer-events-none">
+          <span id="toolStatusPill" class="px-2.5 py-1 rounded-md bg-slate-900/90 border border-slate-700 text-[11px] mono text-teal-300">
+            Tool: เลือกอุปกรณ์ (Inspect / CLI)
+          </span>
+        </div>
+
+        <!-- Legend Overlay -->
+        <div class="absolute bottom-3 left-3 flex flex-wrap items-center gap-3 bg-slate-900/90 border border-slate-800 rounded-lg px-3 py-1.5 text-[11px] text-slate-300 pointer-events-none">
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-teal-400"></span>VLAN 10 (Sales)</span>
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-indigo-400"></span>VLAN 20 (HR)</span>
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>Native 99 / Trunk</span>
+        </div>
+
+        <!-- Toast Feedback inside Canvas -->
+        <div id="canvasToast" class="hidden absolute top-3 right-3 max-w-xs px-3 py-2 rounded-lg border text-xs font-medium shadow-lg transition"></div>
+      </div>
+
+      <!-- Packet Tracer Style Bottom Tool Bar -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs text-slate-400 font-medium mr-1">เครื่องมือ:</span>
+          <button id="toolSelectBtn" type="button" class="tool-btn px-3 py-1.5 rounded-lg border text-xs font-medium transition">
+            เลือกอุปกรณ์ / CLI
+          </button>
+          <button id="toolStraightBtn" type="button" class="tool-btn px-3 py-1.5 rounded-lg border text-xs font-medium transition">
+            ━ สายตรง (Straight)
+          </button>
+          <button id="toolCrossoverBtn" type="button" class="tool-btn px-3 py-1.5 rounded-lg border text-xs font-medium transition">
+            ┅ สายไขว้ (Cross-Over)
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="simSpeedBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-300 transition">
+            โหมด: Simulation (ช้า)
+          </button>
+        </div>
+      </div>
+
+      <!-- PDU Simulation & 802.1Q Frame Inspector -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h3 class="text-sm font-bold text-slate-100">ทดสอบส่งแพ็กเก็ต ICMP (Simple PDU) &amp; ตรวจสอบแท็ก 802.1Q</h3>
+          <span id="pduBadge" class="mono text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">พร้อมทดสอบ</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-3">
+          <div>
+            <label for="pduSourceSelect" class="block text-[11px] text-slate-400 mb-1">เครื่องต้นทาง (Source)</label>
+            <select id="pduSourceSelect" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 mono">
+              <option value="PC-S1">PC-S1 (192.168.10.11 · V10)</option>
+              <option value="PC-H1">PC-H1 (192.168.20.11 · V20)</option>
+              <option value="PC-S2">PC-S2 (192.168.10.12 · V10)</option>
+              <option value="PC-H2">PC-H2 (192.168.20.12 · V20)</option>
+            </select>
+          </div>
+          <div>
+            <label for="pduDestSelect" class="block text-[11px] text-slate-400 mb-1">เครื่องปลายทาง (Destination)</label>
+            <select id="pduDestSelect" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 mono">
+              <option value="PC-S2">PC-S2 (192.168.10.12 · V10)</option>
+              <option value="PC-H2">PC-H2 (192.168.20.12 · V20)</option>
+              <option value="PC-H1">PC-H1 (192.168.20.11 · V20)</option>
+              <option value="PC-S1">PC-S1 (192.168.10.11 · V10)</option>
+            </select>
+          </div>
+          <div class="flex items-end">
+            <button id="sendPduBtn" type="button" class="w-full py-1.5 px-3 rounded-lg bg-teal-600 hover:bg-teal-500 text-white font-semibold text-xs transition shadow">
+              ส่งแพ็กเก็ต (Ping)
+            </button>
+          </div>
+        </div>
+
+        <!-- Live 802.1Q Frame Breakdown -->
+        <div id="frameInspector" class="bg-slate-950 border border-slate-800 rounded-lg p-3 mono text-xs text-slate-300">
+          <div class="text-slate-400 mb-1.5 text-[11px]">Ethernet II / IEEE 802.1Q Frame Inspector</div>
+          <div id="frameDetails" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+            <div class="bg-slate-900 border border-slate-800 rounded p-2">
+              <div class="text-slate-500">Src → Dst IP</div>
+              <div id="fiIp" class="text-slate-200 mt-0.5">—</div>
+            </div>
+            <div class="bg-slate-900 border border-slate-800 rounded p-2">
+              <div class="text-slate-500">802.1Q Tag</div>
+              <div id="fiTag" class="text-amber-300 mt-0.5">รอส่งแพ็กเก็ต</div>
+            </div>
+            <div class="bg-slate-900 border border-slate-800 rounded p-2">
+              <div class="text-slate-500">เส้นทางผ่าน</div>
+              <div id="fiHop" class="text-teal-300 mt-0.5">—</div>
+            </div>
+            <div class="bg-slate-900 border border-slate-800 rounded p-2">
+              <div class="text-slate-500">ผลลัพธ์ ICMP</div>
+              <div id="fiResult" class="text-slate-200 mt-0.5">—</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Interactive Cisco IOS CLI Terminal & Guided Config (5 cols) -->
+    <div class="lg:col-span-5 flex flex-col gap-3">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl flex flex-col overflow-hidden flex-1" style="min-height: 540px;">
+
+        <!-- Switch Tabs -->
+        <div class="bg-slate-950 border-b border-slate-800 px-3 pt-2.5 flex items-center justify-between">
+          <div class="flex items-center gap-1">
+            <button id="tabSw1" type="button" class="sw-tab px-3.5 py-2 text-xs font-semibold rounded-t-lg border-t border-l border-r transition mono">
+              SW-FL1 (ชั้น 1)
+            </button>
+            <button id="tabSw2" type="button" class="sw-tab px-3.5 py-2 text-xs font-semibold rounded-t-lg border-t border-l border-r transition mono">
+              SW-FL2 (ชั้น 2)
+            </button>
+          </div>
+          <span id="cliModeBadge" class="mono text-[11px] text-slate-400 pb-2">User EXEC (&gt;)</span>
+        </div>
+
+        <!-- Quick Status Summary of Selected Switch -->
+        <div id="switchStateBar" class="bg-slate-900/90 border-b border-slate-800 px-3 py-2 flex flex-wrap items-center gap-2 text-[11px] mono">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- CLI Terminal Output -->
+        <div id="cliOutput" class="cli-scroll flex-1 bg-slate-950 p-3 mono text-xs leading-relaxed text-emerald-300/95 overflow-y-auto whitespace-pre-wrap" style="max-height: 290px;">
+        </div>
+
+        <!-- CLI Input Form -->
+        <div class="bg-slate-950 border-t border-slate-800 px-3 py-2 flex items-center gap-2">
+          <span id="cliPrompt" class="mono text-xs text-teal-400 font-semibold whitespace-nowrap">SW-FL1&gt;</span>
+          <input id="cliInput" type="text" autocomplete="off" spellcheck="false" placeholder="พิมพ์คำสั่ง Cisco IOS เช่น enable, conf t, vlan 10..." class="flex-1 bg-transparent text-xs mono text-slate-100 placeholder-slate-500 focus:outline-none">
+          <button id="cliRunBtn" type="button" class="px-3 py-1 rounded bg-teal-600 hover:bg-teal-500 text-white text-xs font-medium transition">
+            Enter
+          </button>
+        </div>
+
+        <!-- Guided Command Helper (Beginner-friendly clickable Cisco IOS commands) -->
+        <div class="bg-slate-900 border-t border-slate-800 p-3">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-200">ชุดคำสั่งช่วยพิมพ์ (คลิกเพื่อรันคำสั่งจริงบน CLI)</span>
+            <button id="applyFullPresetBtn" type="button" class="text-[11px] text-indigo-300 hover:text-indigo-200 underline">
+              รัน Config ครบชุดสำหรับสวิตช์นี้
+            </button>
+          </div>
+          <div id="quickCmdChips" class="flex flex-wrap gap-1.5">
+            <!-- Populated dynamically -->
+          </div>
+          <div class="mt-2.5 pt-2 border-t border-slate-800 flex flex-wrap gap-1.5">
+            <button type="button" data-showcmd="show vlan brief" class="show-chip px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 mono text-[11px] text-teal-300 transition">show vlan brief</button>
+            <button type="button" data-showcmd="show interfaces trunk" class="show-chip px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 mono text-[11px] text-amber-300 transition">show interfaces trunk</button>
+            <button type="button" data-showcmd="show running-config" class="show-chip px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 mono text-[11px] text-indigo-300 transition">show running-config</button>
+            <button type="button" data-showcmd="clear" class="show-chip px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 mono text-[11px] text-slate-400 transition">ล้างหน้าจอ</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Verification Checklist Card -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5">
+        <h3 class="text-xs font-bold text-slate-200 mb-2">รายการตรวจสอบภารกิจ (Checklist)</h3>
+        <div id="checklistItems" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Guide / Victory Modal -->
+  <div id="modalBackdrop" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h2 id="modalTitle" class="text-lg font-bold text-slate-100">คู่มือการเล่น VLAN Lab Simulator</h2>
+        <button id="closeModalBtn" type="button" class="text-slate-400 hover:text-slate-200 text-sm px-2 py-1 rounded">✕</button>
+      </div>
+      <div id="modalBody" class="text-sm text-slate-300 space-y-2.5 leading-relaxed">
+      </div>
+      <div class="mt-5 flex flex-wrap justify-end gap-2">
+        <button id="copySummaryBtn" type="button" class="hidden px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-semibold transition">
+          คัดลอกผลคะแนนส่งครู
+        </button>
+        <button id="modalActionBtn" type="button" class="px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold transition">
+          เริ่มปฏิบัติการ
+        </button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  'use strict';
+
+  // --- Synthesized Web Audio Engine ---
+  let audioCtx = null;
+  let soundEnabled = true;
+
+  function ensureAudio() {
+    if (!soundEnabled) return null;
+    if (!audioCtx) {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (AudioContextClass) {
+        audioCtx = new AudioContextClass();
+      }
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function playTone(freq, duration, type, volume) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    try {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      gain.gain.setValueAtTime(volume || 0.08, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + duration);
+    } catch (e) {}
+  }
+
+  function sfxClick() { playTone(520, 0.06, 'triangle', 0.06); }
+  function sfxSnap() { playTone(660, 0.08, 'sine', 0.08); setTimeout(() => playTone(880, 0.1, 'sine', 0.08), 60); }
+  function sfxError() { playTone(190, 0.16, 'sawtooth', 0.07); }
+  function sfxSend() { playTone(440, 0.08, 'sine', 0.06); setTimeout(() => playTone(587, 0.09, 'sine', 0.06), 70); }
+  function sfxSuccess() {
+    playTone(523.25, 0.1, 'sine', 0.08);
+    setTimeout(() => playTone(659.25, 0.1, 'sine', 0.08), 90);
+    setTimeout(() => playTone(783.99, 0.18, 'sine', 0.09), 180);
+  }
+  function sfxVictory() {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+      setTimeout(() => playTone(f, 0.18, 'triangle', 0.09), idx * 110);
+    });
+  }
+
+  // --- Network Topology & Game State ---
+  const REQUIRED_LINKS = [
+    { id: 'L1', a: 'PC-S1', b: 'SW-FL1', portA: 'Fa0', portB: 'Fa0/1', type: 'straight', label: 'PC-S1 ↔ SW-FL1 (Fa0/1)' },
+    { id: 'L2', a: 'PC-H1', b: 'SW-FL1', portA: 'Fa0', portB: 'Fa0/2', type: 'straight', label: 'PC-H1 ↔ SW-FL1 (Fa0/2)' },
+    { id: 'L3', a: 'PC-S2', b: 'SW-FL2', portA: 'Fa0', portB: 'Fa0/1', type: 'straight', label: 'PC-S2 ↔ SW-FL2 (Fa0/1)' },
+    { id: 'L4', a: 'PC-H2', b: 'SW-FL2', portA: 'Fa0', portB: 'Fa0/2', type: 'straight', label: 'PC-H2 ↔ SW-FL2 (Fa0/2)' },
+    { id: 'L5', a: 'SW-FL1', b: 'SW-FL2', portA: 'Gi0/1', portB: 'Gi0/1', type: 'crossover', label: 'SW-FL1 (Gi0/1) ↔ SW-FL2 (Gi0/1)' }
+  ];
+
+  const NODES = {
+    'PC-S1':  { id: 'PC-S1',  kind: 'pc', rx: 0.14, ry: 0.25, ip: '192.168.10.11', mac: '0001.42A1.0011', targetVlan: 10, dept: 'Sales (ชั้น 1)' },
+    'PC-H1':  { id: 'PC-H1',  kind: 'pc', rx: 0.14, ry: 0.74, ip: '192.168.20.11', mac: '0001.42A1.0021', targetVlan: 20, dept: 'HR (ชั้น 1)' },
+    'SW-FL1': { id: 'SW-FL1', kind: 'sw', rx: 0.37, ry: 0.50, model: '2960-24TT', dept: 'Switch ชั้น 1' },
+    'SW-FL2': { id: 'SW-FL2', kind: 'sw', rx: 0.63, ry: 0.50, model: '2960-24TT', dept: 'Switch ชั้น 2' },
+    'PC-S2':  { id: 'PC-S2',  kind: 'pc', rx: 0.86, ry: 0.25, ip: '192.168.10.12', mac: '0002.42B2.0012', targetVlan: 10, dept: 'Sales (ชั้น 2)' },
+    'PC-H2':  { id: 'PC-H2',  kind: 'pc', rx: 0.86, ry: 0.74, ip: '192.168.20.12', mac: '0002.42B2.0022', targetVlan: 20, dept: 'HR (ชั้น 2)' }
+  };
+
+  function createInitialSwitch(name, sviIp) {
+    return {
+      hostname: name,
+      mode: 'user', // user | priv | config | vlan | iface
+      currentVlan: null,
+      currentIface: null,
+      vlans: { 1: 'default' },
+      ports: {
+        'Fa0/1': { mode: 'access', accessVlan: 1, portfast: false, bpduguard: false, shutdown: false },
+        'Fa0/2': { mode: 'access', accessVlan: 1, portfast: false, bpduguard: false, shutdown: false },
+        'Gi0/1': { mode: 'dynamic', accessVlan: 1, nativeVlan: 1, allowedVlans: [1, 10, 20, 99], nonegotiate: false, shutdown: false }
+      },
+      svi99: null,
+      targetSvi: sviIp,
+      saved: false,
+      logs: [
+        'Cisco IOS Software, C2960 Software (C2960-LANBASEK9-M), Version 15.0(2)SE4',
+        'Simulated in Cisco Packet Tracer 9.0.1 Environment',
+        'Press RETURN or type "enable" to begin.'
+      ]
+    };
+  }
+
+  let state = null;
+  let activePacket = null;
+  let animFrameId = null;
+
+  function initState() {
+    state = {
+      activeTool: 'straight', // select | straight | crossover
+      cableStartNode: null,
+      selectedSwitch: 'SW-FL1',
+      links: {}, // id -> true
+      switches: {
+        'SW-FL1': createInitialSwitch('SW-FL1', '192.168.99.11'),
+        'SW-FL2': createInitialSwitch('SW-FL2', '192.168.99.12')
+      },
+      testsPassed: {
+        v10Cross: false, // PC-S1 -> PC-S2
+        v20Cross: false, // PC-H1 -> PC-H2
+        isolated: false  // PC-S1 -> PC-H1 (or PC-S2 -> PC-H2)
+      },
+      slowSim: true,
+      victoryShown: false,
+      hoverNode: null
+    };
+    activePacket = null;
+  }
+
+  // --- Evaluation & Score ---
+  function evaluateProgress() {
+    const sw1 = state.switches['SW-FL1'];
+    const sw2 = state.switches['SW-FL2'];
+
+    const linksCount = Object.keys(state.links).length;
+    const step1Done = linksCount === 5;
+
+    const sw1V10 = sw1.vlans[10] && sw1.ports['Fa0/1'].mode === 'access' && sw1.ports['Fa0/1'].accessVlan === 10;
+    const sw1V20 = sw1.vlans[20] && sw1.ports['Fa0/2'].mode === 'access' && sw1.ports['Fa0/2'].accessVlan === 20;
+    const sw2V10 = sw2.vlans[10] && sw2.ports['Fa0/1'].mode === 'access' && sw2.ports['Fa0/1'].accessVlan === 10;
+    const sw2V20 = sw2.vlans[20] && sw2.ports['Fa0/2'].mode === 'access' && sw2.ports['Fa0/2'].accessVlan === 20;
+    const accessCount = [sw1V10, sw1V20, sw2V10, sw2V20].filter(Boolean).length;
+    const step2Done = accessCount === 4;
+
+    const sw1Trunk = sw1.ports['Gi0/1'].mode === 'trunk' && sw1.ports['Gi0/1'].nativeVlan === 99;
+    const sw2Trunk = sw2.ports['Gi0/1'].mode === 'trunk' && sw2.ports['Gi0/1'].nativeVlan === 99;
+    const trunkCount = [sw1Trunk, sw2Trunk].filter(Boolean).length;
+    const step3Done = trunkCount === 2;
+
+    const testsCount = [state.testsPassed.v10Cross, state.testsPassed.v20Cross, state.testsPassed.isolated].filter(Boolean).length;
+    const step4Done = testsCount === 3;
+
+    // Native VLAN mismatch detection
+    const trunkMismatch = state.links['L5'] &&
+      (sw1.ports['Gi0/1'].mode === 'trunk' || sw2.ports['Gi0/1'].mode === 'trunk') &&
+      sw1.ports['Gi0/1'].nativeVlan !== sw2.ports['Gi0/1'].nativeVlan;
+
+    let currentMission = 1;
+    if (step1Done) currentMission = 2;
+    if (step1Done && step2Done) currentMission = 3;
+    if (step1Done && step2Done && step3Done) currentMission = 4;
+
+    const score =
+      (linksCount * 5) +          // 25 pts
+      (accessCount * 8) +         // 32 pts
+      (trunkCount * 11) +         // 22 pts
+      (testsCount * 7);           // 21 pts -> Total 100 pts
+
+    return {
+      linksCount, step1Done,
+      sw1V10, sw1V20, sw2V10, sw2V20, accessCount, step2Done,
+      sw1Trunk, sw2Trunk, trunkCount, step3Done, trunkMismatch,
+      testsCount, step4Done,
+      currentMission, score
+    };
+  }
+
+  // --- Cisco IOS CLI Parser ---
+  function getPrompt(sw) {
+    if (sw.mode === 'user') return `${sw.hostname}>`;
+    if (sw.mode === 'priv') return `${sw.hostname}#`;
+    if (sw.mode === 'config') return `${sw.hostname}(config)#`;
+    if (sw.mode === 'vlan') return `${sw.hostname}(config-vlan)#`;
+    if (sw.mode === 'iface') return `${sw.hostname}(config-if)#`;
+    return `${sw.hostname}>`;
+  }
+
+  function getModeLabel(sw) {
+    const map = {
+      user: 'User EXEC (>)',
+      priv: 'Privileged EXEC (#)',
+      config: 'Global Config',
+      vlan: `VLAN Config (VLAN ${sw.currentVlan})`,
+      iface: `Interface (${sw.currentIface})`
+    };
+    return map[sw.mode] || sw.mode;
+  }
+
+  function normalizeIface(raw) {
+    const s = raw.toLowerCase().replace(/\s+/g, '');
+    if (/^(fa|fastethernet)0\/1$/.test(s)) return 'Fa0/1';
+    if (/^(fa|fastethernet)0\/2$/.test(s)) return 'Fa0/2';
+    if (/^(gi|gigabitethernet)0\/1$/.test(s)) return 'Gi0/1';
+    if (/^(vl|vlan)99$/.test(s)) return 'Vlan99';
+    return null;
+  }
+
+  function appendCliLog(sw, line) {
+    sw.logs.push(line);
+    if (sw.logs.length > 160) sw.logs.shift();
+  }
+
+  function executeCliCommand(swName, rawCmd) {
+    const sw = state.switches[swName];
+    const cmd = rawCmd.trim();
+    if (!cmd) return;
+
+    appendCliLog(sw, `${getPrompt(sw)} ${cmd}`);
+    const lower = cmd.toLowerCase();
+    const parts = cmd.split(/\s+/);
+    const p0 = parts[0].toLowerCase();
+
+    if (lower === 'clear') {
+      sw.logs = [];
+      renderAll();
+      return;
+    }
+
+    if (lower === 'help' || lower === '?') {
+      appendCliLog(sw, 'คำสั่งที่รองรับ: enable, conf t, vlan <10|20|99>, name <NAME>, int <fa0/1|fa0/2|gi0/1>,');
+      appendCliLog(sw, '  switchport mode <access|trunk>, switchport access vlan <id>, switchport trunk native vlan 99,');
+      appendCliLog(sw, '  switchport trunk allowed vlan 10,20,99, switchport nonegotiate, show vlan brief, show int trunk, copy run start');
+      renderAll();
+      return;
+    }
+
+    // Handle "do show ..."
+    if (p0 === 'do' && parts.length > 1) {
+      const sub = parts.slice(1).join(' ').toLowerCase();
+      handleShowCommand(sw, sub);
+      renderAll();
+      return;
+    }
+
+    // Show commands in user/priv mode
+    if (p0 === 'show' || p0 === 'sh') {
+      handleShowCommand(sw, lower);
+      renderAll();
+      return;
+    }
+
+    // Mode transitions
+    if (sw.mode === 'user') {
+      if (p0 === 'enable' || p0 === 'en') {
+        sw.mode = 'priv';
+        sfxClick();
+      } else {
+        appendCliLog(sw, '% Invalid input. พิมพ์ "enable" เพื่อเข้าสู่ Privileged EXEC mode');
+        sfxError();
+      }
+      renderAll();
+      return;
+    }
+
+    if (p0 === 'end') {
+      sw.mode = 'priv';
+      sw.currentVlan = null;
+      sw.currentIface = null;
+      sfxClick();
+      renderAll();
+      return;
+    }
+
+    if (p0 === 'exit') {
+      if (sw.mode === 'vlan' || sw.mode === 'iface') {
+        sw.mode = 'config';
+        sw.currentVlan = null;
+        sw.currentIface = null;
+      } else if (sw.mode === 'config') {
+        sw.mode = 'priv';
+      } else if (sw.mode === 'priv') {
+        sw.mode = 'user';
+      }
+      sfxClick();
+      renderAll();
+      return;
+    }
+
+    if (sw.mode === 'priv') {
+      if (/^conf(igure)?\s+t(erminal)?$/i.test(cmd)) {
+        sw.mode = 'config';
+        appendCliLog(sw, 'Enter configuration commands, one per line. End with CNTL/Z.');
+        sfxClick();
+      } else if (/^copy\s+run(ning-config)?\s+start(up-config)?$/i.test(cmd) || lower === 'wr' || lower === 'write') {
+        sw.saved = true;
+        appendCliLog(sw, 'Building configuration... [OK]');
+        sfxSuccess();
+      } else {
+        appendCliLog(sw, `% Unknown command: "${cmd}" (ลองพิมพ์ "conf t" หรือ "show vlan brief")`);
+        sfxError();
+      }
+      renderAll();
+      return;
+    }
+
+    // Config modes (config, vlan, iface)
+    if (/^vlan\s+(\d+)$/i.test(cmd)) {
+      const vid = parseInt(parts[1], 10);
+      if (vid >= 2 && vid <= 4094) {
+        if (!sw.vlans[vid]) sw.vlans[vid] = `VLAN00${vid}`.slice(-8);
+        sw.mode = 'vlan';
+        sw.currentVlan = vid;
+        sw.currentIface = null;
+        appendCliLog(sw, `[OK] Created/selected VLAN ${vid}`);
+        sfxClick();
+      } else {
+        appendCliLog(sw, '% Invalid VLAN ID (use 2-4094)');
+        sfxError();
+      }
+      renderAll();
+      return;
+    }
+
+    if (sw.mode === 'vlan' && p0 === 'name' && parts[1]) {
+      sw.vlans[sw.currentVlan] = parts.slice(1).join('_');
+      appendCliLog(sw, `[OK] VLAN ${sw.currentVlan} named "${sw.vlans[sw.currentVlan]}"`);
+      sfxClick();
+      renderAll();
+      return;
+    }
+
+    if (/^(int|interface)\s+(.+)$/i.test(cmd)) {
+      const target = normalizeIface(parts.slice(1).join(''));
+      if (target) {
+        sw.mode = 'iface';
+        sw.currentIface = target;
+        sw.currentVlan = null;
+        sfxClick();
+      } else {
+        appendCliLog(sw, '% Invalid interface. ใช้ fa0/1, fa0/2, gi0/1 หรือ vlan 99');
+        sfxError();
+      }
+      renderAll();
+      return;
+    }
+
+    if (p0 === 'hostname' && parts[1]) {
+      sw.hostname = parts[1];
+      sfxClick();
+      renderAll();
+      return;
+    }
+
+    if (lower === 'no ip domain-lookup' || lower.startsWith('enable secret')) {
+      appendCliLog(sw, '[OK] System security parameter applied.');
+      sfxClick();
+      renderAll();
+      return;
+    }
+
+    // Interface-level commands
+    if (sw.mode === 'iface' && sw.currentIface) {
+      if (sw.currentIface === 'Vlan99') {
+        if (lower.startsWith('ip address ')) {
+          sw.svi99 = parts[2] || sw.targetSvi;
+          appendCliLog(sw, `[OK] Management SVI VLAN 99 set to ${sw.svi99}`);
+          sfxClick();
+        } else if (lower === 'no shutdown' || lower === 'no shut') {
+          appendCliLog(sw, '%LINK-3-UPDOWN: Interface Vlan99, changed state to up');
+          sfxClick();
+        } else {
+          appendCliLog(sw, `% Unrecognized SVI command: "${cmd}"`);
+          sfxError();
+        }
+        renderAll();
+        return;
+      }
+
+      const port = sw.ports[sw.currentIface];
+      if (/^sw(itchport)?\s+mode\s+access$/i.test(cmd)) {
+        port.mode = 'access';
+        appendCliLog(sw, `[OK] ${sw.currentIface} set to static Access mode`);
+        sfxSnap();
+      } else if (/^sw(itchport)?\s+access\s+vlan\s+(\d+)$/i.test(cmd)) {
+        const vid = parseInt(parts[parts.length - 1], 10);
+        if (!sw.vlans[vid]) {
+          sw.vlans[vid] = vid === 10 ? 'SALES' : vid === 20 ? 'HR' : `VLAN_${vid}`;
+          appendCliLog(sw, `% Access VLAN ${vid} created automatically.`);
+        }
+        port.mode = 'access';
+        port.accessVlan = vid;
+        appendCliLog(sw, `[OK] ${sw.currentIface} assigned to VLAN ${vid} (${sw.vlans[vid]})`);
+        sfxSuccess();
+      } else if (/^sw(itchport)?\s+mode\s+trunk$/i.test(cmd)) {
+        port.mode = 'trunk';
+        appendCliLog(sw, `[OK] ${sw.currentIface} set to IEEE 802.1Q Trunk mode`);
+        checkNativeMismatchLog();
+        sfxSuccess();
+      } else if (/^sw(itchport)?\s+trunk\s+native\s+vlan\s+(\d+)$/i.test(cmd)) {
+        const vid = parseInt(parts[parts.length - 1], 10);
+        if (!sw.vlans[vid]) sw.vlans[vid] = vid === 99 ? 'NATIVE_MGMT' : `VLAN_${vid}`;
+        port.nativeVlan = vid;
+        appendCliLog(sw, `[OK] ${sw.currentIface} Native VLAN changed to ${vid}`);
+        checkNativeMismatchLog();
+        sfxSuccess();
+      } else if (/^sw(itchport)?\s+trunk\s+allowed\s+vlan\s+([\d,]+)$/i.test(cmd)) {
+        const list = parts[parts.length - 1].split(',').map(n => parseInt(n, 10)).filter(n => !isNaN(n));
+        port.allowedVlans = list;
+        appendCliLog(sw, `[OK] ${sw.currentIface} Allowed VLANs: ${list.join(',')}`);
+        sfxClick();
+      } else if (/^sw(itchport)?\s+nonegotiate$/i.test(cmd)) {
+        port.nonegotiate = true;
+        appendCliLog(sw, `[OK] DTP disabled (nonegotiate) on ${sw.currentIface}`);
+        sfxClick();
+      } else if (/^spanning-tree\s+portfast$/i.test(cmd)) {
+        port.portfast = true;
+        appendCliLog(sw, `[OK] PortFast enabled on ${sw.currentIface}`);
+        sfxClick();
+      } else if (/^spanning-tree\s+bpduguard\s+enable$/i.test(cmd)) {
+        port.bpduguard = true;
+        appendCliLog(sw, `[OK] BPDU Guard enabled on ${sw.currentIface}`);
+        sfxClick();
+      } else if (lower === 'no shutdown' || lower === 'no shut') {
+        port.shutdown = false;
+        appendCliLog(sw, `%LINK-3-UPDOWN: Interface ${sw.currentIface}, changed state to up`);
+        sfxClick();
+      } else if (lower === 'shutdown' || lower === 'shut') {
+        port.shutdown = true;
+        appendCliLog(sw, `%LINK-5-CHANGED: Interface ${sw.currentIface}, changed state to administratively down`);
+        sfxClick();
+      } else {
+        appendCliLog(sw, `% Invalid interface command: "${cmd}"`);
+        sfxError();
+      }
+      renderAll();
+      return;
+    }
+
+    appendCliLog(sw, `% Invalid input detected: "${cmd}" (พิมพ์ "help" เพื่อดูคำสั่ง)`);
+    sfxError();
+    renderAll();
+  }
+
+  function checkNativeMismatchLog() {
+    const sw1 = state.switches['SW-FL1'];
+    const sw2 = state.switches['SW-FL2'];
+    if (state.links['L5'] &&
+        (sw1.ports['Gi0/1'].mode === 'trunk' || sw2.ports['Gi0/1'].mode === 'trunk') &&
+        sw1.ports['Gi0/1'].nativeVlan !== sw2.ports['Gi0/1'].nativeVlan) {
+      const msg = `%CDP-4-NATIVE_VLAN_MISMATCH: Native VLAN mismatch on Gi0/1 (SW-FL1: VLAN ${sw1.ports['Gi0/1'].nativeVlan}, SW-FL2: VLAN ${sw2.ports['Gi0/1'].nativeVlan})`;
+      appendCliLog(sw1, msg);
+      appendCliLog(sw2, msg);
+    }
+  }
+
+  function handleShowCommand(sw, lower) {
+    if (lower.includes('vlan')) {
+      appendCliLog(sw, 'VLAN Name                 Status    Ports');
+      appendCliLog(sw, '---- -------------------- --------- --------------------');
+      Object.keys(sw.vlans).sort((a, b) => Number(a) - Number(b)).forEach(vid => {
+        const vNum = Number(vid);
+        const assigned = Object.keys(sw.ports).filter(p => sw.ports[p].mode !== 'trunk' && sw.ports[p].accessVlan === vNum);
+        const line = `${String(vNum).padEnd(4)} ${String(sw.vlans[vid]).padEnd(20)} active    ${assigned.join(', ')}`;
+        appendCliLog(sw, line);
+      });
+      sfxClick();
+    } else if (lower.includes('trunk')) {
+      const g1 = sw.ports['Gi0/1'];
+      if (g1.mode === 'trunk') {
+        appendCliLog(sw, 'Port    Mode    Encapsulation  Status      Native vlan');
+        appendCliLog(sw, `Gi0/1   on      802.1q         trunking    ${g1.nativeVlan}`);
+        appendCliLog(sw, `Vlans allowed on trunk: ${g1.allowedVlans.join(',')}`);
+      } else {
+        appendCliLog(sw, '(ยังไม่มีพอร์ตที่เปิดโหมด Trunk บนสวิตช์นี้)');
+      }
+      sfxClick();
+    } else if (lower.includes('run')) {
+      appendCliLog(sw, `! Running config summary for ${sw.hostname}`);
+      appendCliLog(sw, `interface Fa0/1 -> mode ${sw.ports['Fa0/1'].mode}, vlan ${sw.ports['Fa0/1'].accessVlan}`);
+      appendCliLog(sw, `interface Fa0/2 -> mode ${sw.ports['Fa0/2'].mode}, vlan ${sw.ports['Fa0/2'].accessVlan}`);
+      appendCliLog(sw, `interface Gi0/1 -> mode ${sw.ports['Gi0/1'].mode}, native ${sw.ports['Gi0/1'].nativeVlan}, allowed ${sw.ports['Gi0/1'].allowedVlans.join(',')}`);
+      sfxClick();
+    } else {
+      appendCliLog(sw, 'ใช้: show vlan brief | show interfaces trunk | show running-config');
+    }
+  }
+
+  function applyFullPreset(swName) {
+    const sw = state.switches[swName];
+    const cmds = [
+      ...(sw.mode === 'user' ? ['enable'] : []),
+      ...(sw.mode !== 'config' ? ['end', 'conf t'] : []),
+      'vlan 10', 'name SALES',
+      'vlan 20', 'name HR',
+      'vlan 99', 'name NATIVE_MGMT',
+      'int fa0/1', 'switchport mode access', 'switchport access vlan 10', 'spanning-tree portfast', 'spanning-tree bpduguard enable',
+      'int fa0/2', 'switchport mode access', 'switchport access vlan 20', 'spanning-tree portfast', 'spanning-tree bpduguard enable',
+      'int gi0/1', 'switchport mode trunk', 'switchport trunk native vlan 99', 'switchport trunk allowed vlan 10,20,99', 'switchport nonegotiate',
+      'end', 'copy running-config startup-config'
+    ];
+    cmds.forEach(c => executeCliCommand(swName, c));
+    showToast(`รันคำสั่ง Config ครบชุดบน ${swName} เรียบร้อยแล้ว`, 'success');
+  }
+
+  // --- PDU / Ping Simulation Logic ---
+  function startPduTest(srcId, dstId) {
+    if (srcId === dstId) {
+      showToast('กรุณาเลือกเครื่องต้นทางและปลายทางคนละเครื่อง', 'warn');
+      sfxError();
+      return;
+    }
+
+    const src = NODES[srcId];
+    const dst = NODES[dstId];
+    const sw1 = state.switches['SW-FL1'];
+    const sw2 = state.switches['SW-FL2'];
+
+    const srcSwId = (srcId === 'PC-S1' || srcId === 'PC-H1') ? 'SW-FL1' : 'SW-FL2';
+    const dstSwId = (dstId === 'PC-S1' || dstId === 'PC-H1') ? 'SW-FL1' : 'SW-FL2';
+    const srcPort = (srcId === 'PC-S1' || srcId === 'PC-S2') ? 'Fa0/1' : 'Fa0/2';
+    const dstPort = (dstId === 'PC-S1' || dstId === 'PC-S2') ? 'Fa0/1' : 'Fa0/2';
+
+    const linkSrc = REQUIRED_LINKS.find(l => l.a === srcId);
+    const linkDst = REQUIRED_LINKS.find(l => l.a === dstId);
+
+    if (!state.links[linkSrc.id] || !state.links[linkDst.id]) {
+      showToast('ยังไม่ได้เชื่อมต่อสายสัญญาณของเครื่องต้นทางหรือปลายทาง!', 'error');
+      sfxError();
+      return;
+    }
+
+    const srcVlan = state.switches[srcSwId].ports[srcPort].accessVlan;
+    const dstVlan = state.switches[dstSwId].ports[dstPort].accessVlan;
+    const sameSwitch = srcSwId === dstSwId;
+
+    let status = 'success';
+    let reason = '';
+    let path = [];
+    let taggedOnTrunk = false;
+
+    if (sameSwitch) {
+      if (srcVlan === dstVlan) {
+        status = 'success';
+        reason = `อยู่ VLAN ${srcVlan} เดียวกันบน ${srcSwId} (Reply สำเร็จ)`;
+        path = [srcId, srcSwId, dstId, srcSwId, srcId];
+      } else {
+        status = 'blocked';
+        reason = `ถูกบล็อกที่ ${srcSwId}: VLAN ${srcVlan} ≠ VLAN ${dstVlan} (คนละ Broadcast Domain)`;
+        path = [srcId, srcSwId];
+      }
+    } else {
+      // Cross-switch
+      if (!state.links['L5']) {
+        showToast('ยังไม่ได้เชื่อมต่อสาย Cross-Over ระหว่าง SW-FL1 และ SW-FL2!', 'error');
+        sfxError();
+        return;
+      }
+      const g1 = sw1.ports['Gi0/1'];
+      const g2 = sw2.ports['Gi0/1'];
+      const bothTrunk = g1.mode === 'trunk' && g2.mode === 'trunk';
+      const allowed = g1.allowedVlans.includes(srcVlan) && g2.allowedVlans.includes(srcVlan);
+      const nativeMatch = g1.nativeVlan === g2.nativeVlan;
+
+      if (!bothTrunk) {
+        status = 'blocked';
+        reason = 'ลิงก์ Gi0/1 ยังไม่เปิดโหมด 802.1Q Trunk ครบทั้ง 2 สวิตช์';
+        path = [srcId, srcSwId];
+      } else if (!nativeMatch) {
+        status = 'blocked';
+        reason = `เกิด Native VLAN Mismatch (SW-FL1: ${g1.nativeVlan} ≠ SW-FL2: ${g2.nativeVlan})`;
+        path = [srcId, srcSwId];
+      } else if (!allowed) {
+        status = 'blocked';
+        reason = `VLAN ${srcVlan} ไม่ได้รับอนุญาตบน Trunk Allowed List`;
+        path = [srcId, srcSwId];
+      } else if (srcVlan !== dstVlan) {
+        status = 'blocked';
+        taggedOnTrunk = true;
+        reason = `ข้าม Trunk ได้ด้วยแท็ก 802.1Q (VID ${srcVlan}) แต่ปลายทางอยู่ VLAN ${dstVlan} จึงถูกทิ้ง (Dropped)`;
+        path = [srcId, srcSwId, dstSwId];
+      } else {
+        status = 'success';
+        taggedOnTrunk = true;
+        reason = `ติดแท็ก 802.1Q VID:${srcVlan} ข้าม Trunk สำเร็จและได้รับ ICMP Reply!`;
+        path = [srcId, srcSwId, dstSwId, dstId, dstSwId, srcSwId, srcId];
+      }
+    }
+
+    sfxSend();
+    activePacket = {
+      srcId, dstId, srcVlan, dstVlan, status, reason, path, taggedOnTrunk,
+      segIndex: 0,
+      t: 0,
+      finished: false
+    };
+
+    document.getElementById('fiIp').textContent = `${src.ip} → ${dst.ip}`;
+    document.getElementById('fiTag').textContent = taggedOnTrunk ? `TPID 0x8100 · VID ${srcVlan}` : `Untagged (Access V${srcVlan})`;
+    document.getElementById('fiHop').textContent = path.slice(0, Math.min(4, path.length)).join(' → ');
+    document.getElementById('fiResult').textContent = 'กำลังส่งแพ็กเก็ต...';
+    document.getElementById('pduBadge').textContent = 'Simulating...';
+  }
+
+  function onPacketFinished(pkt) {
+    const prog = evaluateProgress();
+    const resEl = document.getElementById('fiResult');
+    const badgeEl = document.getElementById('pduBadge');
+
+    if (pkt.status === 'success') {
+      resEl.textContent = 'ICMP Reply OK';
+      resEl.className = 'text-emerald-400 font-semibold mt-0.5';
+      badgeEl.textContent = 'Success';
+      showToast(pkt.reason, 'success');
+      sfxSuccess();
+
+      // Track mission 4 tests if VLANs & Trunk are properly configured
+      if (prog.step1Done && prog.step2Done && prog.step3Done) {
+        const pair = [pkt.srcId, pkt.dstId].sort().join('-');
+        if (pair === 'PC-S1-PC-S2') state.testsPassed.v10Cross = true;
+        if (pair === 'PC-H1-PC-H2') state.testsPassed.v20Cross = true;
+      }
+    } else {
+      resEl.textContent = 'Dropped / Blocked';
+      resEl.className = 'text-rose-400 font-semibold mt-0.5';
+      badgeEl.textContent = 'Blocked';
+      showToast(pkt.reason, 'warn');
+      sfxError();
+
+      if (prog.step1Done && prog.step2Done && prog.step3Done) {
+        if ((pkt.srcVlan === 10 && pkt.dstVlan === 20) || (pkt.srcVlan === 20 && pkt.dstVlan === 10)) {
+          state.testsPassed.isolated = true;
+          showToast('ยอดเยี่ยม! ยืนยันได้ว่า VLAN 10 และ VLAN 20 แยก Broadcast Domain กันอย่างสมบูรณ์', 'success');
+          sfxSuccess();
+        }
+      }
+    }
+
+    renderAll();
+    const after = evaluateProgress();
+    if (after.score === 100 && !state.victoryShown) {
+      state.victoryShown = true;
+      setTimeout(showVictoryModal, 450);
+    }
+  }
+
+  // --- Canvas Rendering ---
+  const canvas = document.getElementById('topologyCanvas');
+  const ctx = canvas.getContext('2d');
+  let cw = 640, ch = 390;
+
+  function resizeCanvas() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cw = Math.max(320, rect.width);
+    ch = Math.max(300, rect.height);
+    canvas.width = cw * dpr;
+    canvas.height = ch * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function getNodePos(id) {
+    const n = NODES[id];
+    return { x: n.rx * cw, y: n.ry * ch };
+  }
+
+  function drawGrid() {
+    ctx.fillStyle = '#070C17';
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.06)';
+    ctx.lineWidth = 1;
+    const step = 28;
+    for (let x = 0; x < cw; x += step) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ch); ctx.stroke();
+    }
+    for (let y = 0; y < ch; y += step) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cw, y); ctx.stroke();
+    }
+
+    // Floor zone dividers
+    ctx.save();
+    ctx.setLineDash([4, 6]);
+    ctx.strokeStyle = 'rgba(100, 116, 139, 0.25)';
+    ctx.beginPath();
+    ctx.moveTo(cw * 0.5, 44);
+    ctx.lineTo(cw * 0.5, ch - 44);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.font = '600 11px "Noto Sans Thai", sans-serif';
+    ctx.fillStyle = '#64748B';
+    ctx.textAlign = 'center';
+    ctx.fillText('ชั้น 1 (Floor 1)', cw * 0.37, 54);
+    ctx.fillText('ชั้น 2 (Floor 2)', cw * 0.63, 54);
+  }
+
+  function drawLinks() {
+    const prog = evaluateProgress();
+    REQUIRED_LINKS.forEach(link => {
+      const pA = getNodePos(link.a);
+      const pB = getNodePos(link.b);
+      const connected = Boolean(state.links[link.id]);
+
+      if (!connected) {
+        // Subtle ghost guide line
+        ctx.save();
+        ctx.setLineDash([3, 5]);
+        ctx.strokeStyle = 'rgba(71, 85, 105, 0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(pA.x, pA.y);
+        ctx.lineTo(pB.x, pB.y);
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+
+      // Determine wire color based on VLAN / Trunk state
+      let stroke = '#94A3B8';
+      let width = 2.6;
+      if (link.id === 'L5') {
+        stroke = prog.trunkMismatch ? '#F43F5E' : (prog.step3Done ? '#F59E0B' : '#38BDF8');
+        width = prog.step3Done ? 4 : 3;
+      } else {
+        const sw = state.switches[link.b];
+        const v = sw.ports[link.portB].accessVlan;
+        stroke = v === 10 ? '#14B8A6' : v === 20 ? '#6366F1' : '#94A3B8';
+      }
+
+      ctx.save();
+      if (link.type === 'crossover') ctx.setLineDash([7, 4]);
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(pA.x, pA.y);
+      ctx.lineTo(pB.x, pB.y);
+      ctx.stroke();
+      ctx.restore();
+
+      // Packet Tracer iconic green/amber/red link triangles near endpoints
+      const drawTri = (x1, y1, x2, y2, color) => {
+        const t = 0.24;
+        const tx = x1 + (x2 - x1) * t;
+        const ty = y1 + (y2 - y1) * t;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(tx, ty, 4, 0, Math.PI * 2);
+        ctx.fill();
+      };
+      const dotColor = (link.id === 'L5' && prog.trunkMismatch) ? '#F43F5E' : '#10B981';
+      drawTri(pA.x, pA.y, pB.x, pB.y, dotColor);
+      drawTri(pB.x, pB.y, pA.x, pA.y, dotColor);
+
+      // Port label midpoint
+      const mx = (pA.x + pB.x) * 0.5;
+      const my = (pA.y + pB.y) * 0.5;
+      ctx.font = '600 10px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#CBD5E1';
+      ctx.textAlign = 'center';
+      if (link.id === 'L5') {
+        const label = prog.trunkMismatch ? 'MISMATCH!' : (prog.step3Done ? '802.1Q Trunk (N99)' : 'Gi0/1—Gi0/1');
+        ctx.fillStyle = prog.trunkMismatch ? '#FDA4AF' : (prog.step3Done ? '#FCD34D' : '#CBD5E1');
+        ctx.fillText(label, mx, my - 10);
+      } else {
+        ctx.fillText(link.portB, mx, my - 7);
+      }
+    });
+  }
+
+  function drawNode(id) {
+    const n = NODES[id];
+    const { x, y } = getNodePos(id);
+    const isSelected = (state.selectedSwitch === id) || (state.cableStartNode === id);
+    const isHover = state.hoverNode === id;
+
+    ctx.save();
+    if (n.kind === 'sw') {
+      const w = 88, h = 44;
+      ctx.fillStyle = isSelected ? '#1E293B' : '#0F172A';
+      ctx.strokeStyle = isSelected ? '#14B8A6' : (isHover ? '#38BDF8' : '#475569');
+      ctx.lineWidth = isSelected ? 2.5 : 1.8;
+      roundRect(ctx, x - w / 2, y - h / 2, w, h, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Switch arrows icon
+      ctx.strokeStyle = '#38BDF8';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x - 16, y - 6); ctx.lineTo(x + 16, y - 6);
+      ctx.moveTo(x - 16, y + 6); ctx.lineTo(x + 16, y + 6);
+      ctx.stroke();
+
+      // Port LEDs
+      const sw = state.switches[id];
+      const leds = [
+        sw.ports['Fa0/1'].accessVlan === 10 ? '#14B8A6' : '#64748B',
+        sw.ports['Fa0/2'].accessVlan === 20 ? '#6366F1' : '#64748B',
+        sw.ports['Gi0/1'].mode === 'trunk' ? '#F59E0B' : '#64748B'
+      ];
+      leds.forEach((c, idx) => {
+        ctx.fillStyle = c;
+        ctx.fillRect(x - 18 + idx * 14, y + 13, 8, 3);
+      });
+
+      ctx.font = '700 12px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#F8FAFC';
+      ctx.textAlign = 'center';
+      ctx.fillText(sw.hostname, x, y - h / 2 - 8);
+      ctx.font = '500 10px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#94A3B8';
+      ctx.fillText('2960-24TT', x, y + h / 2 + 14);
+    } else {
+      const w = 66, h = 46;
+      const borderCol = n.targetVlan === 10 ? '#14B8A6' : '#6366F1';
+      ctx.fillStyle = isSelected ? '#1E293B' : '#0F172A';
+      ctx.strokeStyle = isSelected ? '#FACC15' : (isHover ? '#F8FAFC' : borderCol);
+      ctx.lineWidth = isSelected ? 2.5 : 1.8;
+      roundRect(ctx, x - w / 2, y - h / 2, w, h, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Mini monitor graphic
+      ctx.strokeStyle = borderCol;
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(x - 14, y - 13, 28, 18);
+      ctx.beginPath();
+      ctx.moveTo(x - 8, y + 11); ctx.lineTo(x + 8, y + 11);
+      ctx.moveTo(x, y + 5); ctx.lineTo(x, y + 11);
+      ctx.stroke();
+
+      ctx.font = '700 11.5px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#F8FAFC';
+      ctx.textAlign = 'center';
+      ctx.fillText(n.id, x, y - h / 2 - 7);
+
+      ctx.font = '500 10px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#94A3B8';
+      ctx.fillText(n.ip, x, y + h / 2 + 13);
+
+      // VLAN pill badge
+      ctx.font = '600 9.5px "Noto Sans Thai", sans-serif';
+      ctx.fillStyle = n.targetVlan === 10 ? '#5EEAD4' : '#A5B4FC';
+      ctx.fillText(`VLAN ${n.targetVlan}`, x, y + h / 2 + 25);
+    }
+    ctx.restore();
+  }
+
+  function drawPacket() {
+    if (!activePacket || activePacket.finished) return;
+    const p = activePacket;
+    const fromId = p.path[p.segIndex];
+    const toId = p.path[p.segIndex + 1];
+    if (!fromId || !toId) return;
+
+    const a = getNodePos(fromId);
+    const b = getNodePos(toId);
+    const x = a.x + (b.x - a.x) * p.t;
+    const y = a.y + (b.y - a.y) * p.t;
+
+    const onTrunk = (fromId === 'SW-FL1' && toId === 'SW-FL2') || (fromId === 'SW-FL2' && toId === 'SW-FL1');
+    const col = p.srcVlan === 10 ? '#14B8A6' : (p.srcVlan === 20 ? '#6366F1' : '#94A3B8');
+
+    ctx.save();
+    // Envelope box
+    ctx.fillStyle = col;
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 1.8;
+    roundRect(ctx, x - 14, y - 10, 28, 20, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Envelope flap
+    ctx.beginPath();
+    ctx.moveTo(x - 13, y - 9);
+    ctx.lineTo(x, y + 1);
+    ctx.lineTo(x + 13, y - 9);
+    ctx.stroke();
+
+    // Show 802.1Q Tag bubble when crossing the Trunk!
+    if (onTrunk && p.taggedOnTrunk) {
+      ctx.fillStyle = '#F59E0B';
+      roundRect(ctx, x - 34, y - 30, 68, 16, 4);
+      ctx.fill();
+      ctx.font = '700 9.5px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#090E1A';
+      ctx.textAlign = 'center';
+      ctx.fillText(`802.1Q:${p.srcVlan}`, x, y - 19);
+    }
+    ctx.restore();
+  }
+
+  function roundRect(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+
+  function renderLoop() {
+    drawGrid();
+    drawLinks();
+    Object.keys(NODES).forEach(drawNode);
+
+    if (activePacket && !activePacket.finished) {
+      const speed = state.slowSim ? 0.016 : 0.04;
+      activePacket.t += speed;
+      if (activePacket.t >= 1) {
+        activePacket.t = 0;
+        activePacket.segIndex += 1;
+        if (activePacket.segIndex >= activePacket.path.length - 1) {
+          activePacket.finished = true;
+          onPacketFinished(activePacket);
+        }
+      }
+      drawPacket();
+    }
+
+    animFrameId = requestAnimationFrame(renderLoop);
+  }
+
+  // --- Canvas Interaction ---
+  function hitTestNode(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    for (const id of Object.keys(NODES)) {
+      const pos = getNodePos(id);
+      const radius = NODES[id].kind === 'sw' ? 48 : 38;
+      if (Math.hypot(x - pos.x, y - pos.y) <= radius) {
+        return id;
+      }
+    }
+    return null;
+  }
+
+  canvas.addEventListener('mousemove', (e) => {
+    const hit = hitTestNode(e.clientX, e.clientY);
+    state.hoverNode = hit;
+    canvas.style.cursor = hit ? 'pointer' : 'default';
+  });
+
+  canvas.addEventListener('click', (e) => {
+    ensureAudio();
+    const hit = hitTestNode(e.clientX, e.clientY);
+    if (!hit) {
+      state.cableStartNode = null;
+      return;
+    }
+
+    if (state.activeTool === 'select') {
+      if (NODES[hit].kind === 'sw') {
+        state.selectedSwitch = hit;
+        sfxClick();
+        showToast(`เปิดหน้าจอ CLI ของ ${hit}`, 'info');
+        renderAll();
+      } else {
+        const n = NODES[hit];
+        sfxClick();
+        showToast(`${n.id} (${n.dept}) · IP: ${n.ip}/24 · เป้าหมาย VLAN ${n.targetVlan}`, 'info');
+      }
+      return;
+    }
+
+    // Cabling mode
+    if (!state.cableStartNode) {
+      state.cableStartNode = hit;
+      sfxClick();
+      showToast(`เลือกต้นทาง ${hit} — คลิกอุปกรณ์ปลายทางเพื่อต่อสาย`, 'info');
+      return;
+    }
+
+    if (state.cableStartNode === hit) {
+      state.cableStartNode = null;
+      return;
+    }
+
+    const start = state.cableStartNode;
+    state.cableStartNode = null;
+    const match = REQUIRED_LINKS.find(l => (l.a === start && l.b === hit) || (l.a === hit && l.b === start));
+
+    if (!match) {
+      sfxError();
+      showToast(`ไม่สามารถต่อสายตรงระหว่าง ${start} กับ ${hit} ในผังนี้ได้`, 'error');
+      return;
+    }
+
+    if (state.links[match.id]) {
+      showToast(`เชื่อมต่อ ${match.label} ไปแล้ว`, 'info');
+      return;
+    }
+
+    if (match.type !== state.activeTool) {
+      sfxError();
+      const expectedText = match.type === 'crossover' ? 'สายไขว้ (Copper Cross-Over)' : 'สายตรง (Copper Straight-Through)';
+      showToast(`สายผิดประเภท! ${match.label} ต้องใช้ ${expectedText}`, 'error');
+      return;
+    }
+
+    state.links[match.id] = true;
+    sfxSnap();
+    showToast(`เชื่อมต่อสำเร็จ: ${match.label}`, 'success');
+    const prog = evaluateProgress();
+    if (prog.step1Done) {
+      state.activeTool = 'select';
+      showToast('ผ่านด่าน 1! เปลี่ยนเป็นโหมด CLI เพื่อตั้งค่า VLAN บน SW-FL1 และ SW-FL2', 'success');
+      sfxSuccess();
+    }
+    renderAll();
+  });
+
+  // --- UI Rendering ---
+  let toastTimer = null;
+  function showToast(msg, variant) {
+    const el = document.getElementById('canvasToast');
+    const styles = {
+      success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+      error: 'bg-rose-950/95 border-rose-500/50 text-rose-200',
+      warn: 'bg-amber-950/95 border-amber-500/50 text-amber-200',
+      info: 'bg-slate-900/95 border-slate-600 text-slate-200'
+    };
+    el.className = `absolute top-3 right-3 max-w-xs px-3 py-2 rounded-lg border text-xs font-medium shadow-lg ${styles[variant] || styles.info}`;
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.add('hidden'), 3600);
+  }
+
+  function renderAll() {
+    const prog = evaluateProgress();
+
+    // Header stats
+    document.getElementById('scoreDisplay').textContent = prog.score;
+    document.getElementById('missionBadge').textContent = `${prog.currentMission} / 4`;
+
+    // Step counts & active highlight
+    document.getElementById('stepStatus1').textContent = `${prog.linksCount}/5`;
+    document.getElementById('stepStatus2').textContent = `${prog.accessCount}/4`;
+    document.getElementById('stepStatus3').textContent = `${prog.trunkCount}/2`;
+    document.getElementById('stepStatus4').textContent = `${prog.testsCount}/3`;
+
+    const doneFlags = [prog.step1Done, prog.step2Done, prog.step3Done, prog.step4Done];
+    document.querySelectorAll('.mission-btn').forEach((btn, idx) => {
+      const stepNum = idx + 1;
+      const isDone = doneFlags[idx];
+      const isCurr = stepNum === prog.currentMission && !prog.step4Done;
+      btn.className = 'mission-btn text-left px-3 py-2 rounded-lg border transition ' +
+        (isDone
+          ? 'bg-emerald-950/40 border-emerald-600/50'
+          : isCurr
+            ? 'bg-slate-800/90 border-teal-500/70 mission-active'
+            : 'bg-slate-900/60 border-slate-800 opacity-80');
+    });
+
+    // Mission banner text
+    const banners = {
+      1: ['ด่าน 1: เชื่อมสายสัญญาณให้ครบ 5 เส้น', 'เลือกเครื่องมือสายตรงสำหรับ PC–Switch และสายไขว้สำหรับ SW-FL1–SW-FL2 แล้วคลิกอุปกรณ์สองฝั่งเพื่อเชื่อมต่อ'],
+      2: ['ด่าน 2: สร้าง VLAN 10 (SALES), VLAN 20 (HR) และกำหนดพอร์ต Access', 'คลิกแท็บ SW-FL1 และ SW-FL2 ด้านขวา พิมพ์คำสั่ง CLI หรือคลิกปุ่มชุดคำสั่งช่วยพิมพ์เพื่อตั้ง Fa0/1 → VLAN 10 และ Fa0/2 → VLAN 20'],
+      3: ['ด่าน 3: เปิดลิงก์ 802.1Q Trunk และเปลี่ยน Native VLAN เป็น 99', 'กำหนดพอร์ต Gi0/1 บนทั้ง SW-FL1 และ SW-FL2 เป็นโหมด Trunk และใช้คำสั่ง switchport trunk native vlan 99 เพื่อป้องกัน VLAN Hopping'],
+      4: ['ด่าน 4: ทดสอบส่งแพ็กเก็ต PDU (Ping) พิสูจน์การทำงานของ VLAN', 'ส่ง Ping ครบ 3 เงื่อนไข: (1) PC-S1→PC-S2 สำเร็จ, (2) PC-H1→PC-H2 สำเร็จ และ (3) PC-S1→PC-H1 ถูกบล็อกข้าม VLAN']
+    };
+    const bData = prog.step4Done
+      ? ['ภารกิจสำเร็จครบทุกด่าน (100/100 คะแนน)!', 'คุณได้จำลองและตั้งค่าระบบเครือข่าย VLAN 802.1Q ข้ามสวิตช์สองชั้นได้อย่างสมบูรณ์ สามารถทดลองคำสั่ง show หรือส่งแพ็กเก็ตเพิ่มเติมได้อิสระ']
+      : banners[prog.currentMission];
+    document.getElementById('missionTitle').textContent = bData[0];
+    document.getElementById('missionDesc').textContent = bData[1];
+    document.getElementById('autoWireBtn').classList.toggle('hidden', prog.step1Done);
+
+    // Tool buttons
+    const toolMap = {
+      select: 'toolSelectBtn',
+      straight: 'toolStraightBtn',
+      crossover: 'toolCrossoverBtn'
+    };
+    const toolNames = {
+      select: 'เลือกอุปกรณ์ (Inspect / CLI)',
+      straight: 'สายตรง (Copper Straight-Through)',
+      crossover: 'สายไขว้ (Copper Cross-Over)'
+    };
+    document.getElementById('toolStatusPill').textContent = `Tool: ${toolNames[state.activeTool]}`;
+    Object.keys(toolMap).forEach(k => {
+      const btn = document.getElementById(toolMap[k]);
+      const active = state.activeTool === k;
+      btn.className = 'tool-btn px-3 py-1.5 rounded-lg border text-xs font-medium transition ' +
+        (active ? 'bg-teal-600 border-teal-400 text-white shadow' : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-300');
+    });
+
+    // Switch Tabs & CLI
+    ['SW-FL1', 'SW-FL2'].forEach(swId => {
+      const tab = document.getElementById(swId === 'SW-FL1' ? 'tabSw1' : 'tabSw2');
+      const active = state.selectedSwitch === swId;
+      tab.className = 'sw-tab px-3.5 py-2 text-xs font-semibold rounded-t-lg border-t border-l border-r transition mono ' +
+        (active ? 'bg-slate-900 border-slate-700 text-teal-300' : 'bg-slate-950 border-transparent text-slate-500 hover:text-slate-300');
+    });
+
+    const sw = state.switches[state.selectedSwitch];
+    document.getElementById('cliPrompt').textContent = getPrompt(sw);
+    document.getElementById('cliModeBadge').textContent = getModeLabel(sw);
+
+    // Switch State Bar
+    const stateBar = document.getElementById('switchStateBar');
+    stateBar.innerHTML = `
+      <span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 ${sw.ports['Fa0/1'].accessVlan === 10 ? 'text-teal-300' : 'text-slate-400'}">Fa0/1: V${sw.ports['Fa0/1'].accessVlan}</span>
+      <span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 ${sw.ports['Fa0/2'].accessVlan === 20 ? 'text-indigo-300' : 'text-slate-400'}">Fa0/2: V${sw.ports['Fa0/2'].accessVlan}</span>
+      <span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 ${sw.ports['Gi0/1'].mode === 'trunk' ? 'text-amber-300' : 'text-slate-400'}">Gi0/1: ${sw.ports['Gi0/1'].mode} (N${sw.ports['Gi0/1'].nativeVlan})</span>
+    `;
+
+    // CLI Output
+    const out = document.getElementById('cliOutput');
+    out.textContent = sw.logs.join('\n');
+    out.scrollTop = out.scrollHeight;
+
+    // Context-aware Quick Command Chips
+    renderQuickChips(sw);
+
+    // Checklist
+    const items = [
+      { ok: prog.step1Done, text: 'ต่อสายตรง 4 เส้น + สายไขว้ 1 เส้น' },
+      { ok: prog.sw1V10 && prog.sw1V20, text: 'SW-FL1: ตั้งค่า VLAN 10 & 20' },
+      { ok: prog.sw2V10 && prog.sw2V20, text: 'SW-FL2: ตั้งค่า VLAN 10 & 20' },
+      { ok: prog.step3Done, text: 'Gi0/1 Trunk + Native VLAN 99 ทั้งคู่' },
+      { ok: state.testsPassed.v10Cross && state.testsPassed.v20Cross, text: 'Ping ข้ามชั้นใน VLAN เดียวกันสำเร็จ' },
+      { ok: state.testsPassed.isolated, text: 'ยืนยันการกั้น Ping ข้าม VLAN (V10≠V20)' }
+    ];
+    document.getElementById('checklistItems').innerHTML = items.map(it => `
+      <div class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border ${it.ok ? 'bg-emerald-950/35 border-emerald-700/50 text-emerald-200' : 'bg-slate-950/60 border-slate-800 text-slate-400'}">
+        <span class="mono text-xs">${it.ok ? '✓' : '○'}</span>
+        <span>${it.text}</span>
+      </div>
+    `).join('');
+  }
+
+  function renderQuickChips(sw) {
+    const container = document.getElementById('quickCmdChips');
+    let chips = [];
+    if (sw.mode === 'user') {
+      chips = ['enable'];
+    } else if (sw.mode === 'priv') {
+      chips = ['conf t', 'copy run start'];
+    } else {
+      chips = [
+        'vlan 10', 'name SALES',
+        'vlan 20', 'name HR',
+        'vlan 99', 'name NATIVE_MGMT',
+        'int fa0/1', 'switchport mode access', 'switchport access vlan 10',
+        'int fa0/2', 'switchport access vlan 20',
+        'int gi0/1', 'switchport mode trunk', 'switchport trunk native vlan 99', 'switchport trunk allowed vlan 10,20,99', 'switchport nonegotiate',
+        'end'
+      ];
+    }
+    container.innerHTML = chips.map(c => `
+      <button type="button" data-clicmd="${c}" class="cli-chip px-2 py-1 rounded bg-slate-800 hover:bg-teal-900/60 border border-slate-700 hover:border-teal-500/50 mono text-[11px] text-slate-200 transition">${c}</button>
+    `).join('');
+
+    container.querySelectorAll('.cli-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        ensureAudio();
+        executeCliCommand(state.selectedSwitch, btn.getAttribute('data-clicmd'));
+      });
+    });
+  }
+
+  // --- Student Names Management (3 Optional Inputs) ---
+  const STUDENT_IDS = ['studentName1', 'studentName2', 'studentName3'];
+  const STORAGE_KEY = 'pt9_vlan_lab_students_v1';
+
+  function escapeHtml(str) {
+    return str.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  }
+
+  function getStudentNames() {
+    return STUDENT_IDS.map(id => {
+      const el = document.getElementById(id);
+      return el ? el.value.trim() : '';
+    }).filter(Boolean);
+  }
+
+  function saveStudentNames() {
+    const raw = STUDENT_IDS.map(id => {
+      const el = document.getElementById(id);
+      return el ? el.value : '';
+    });
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(raw));
+    } catch (e) {}
+    updateStudentBadge();
+  }
+
+  function loadStudentNames() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      if (Array.isArray(saved)) {
+        STUDENT_IDS.forEach((id, idx) => {
+          const el = document.getElementById(id);
+          if (el && typeof saved[idx] === 'string') el.value = saved[idx];
+        });
+      }
+    } catch (e) {}
+    updateStudentBadge();
+  }
+
+  function updateStudentBadge() {
+    const names = getStudentNames();
+    const badge = document.getElementById('studentCountBadge');
+    if (badge) {
+      badge.textContent = `ผู้เรียน: ${names.length} คน`;
+      badge.className = names.length > 0 ? 'mono text-[11px] text-teal-300 shrink-0' : 'mono text-[11px] text-slate-400 shrink-0';
+    }
+  }
+
+  function buildStudentRosterHtml() {
+    const names = getStudentNames();
+    if (names.length === 0) {
+      return '<div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2.5 text-xs text-slate-400">ผู้เรียน: ไม่ได้ระบุชื่อ (สามารถกรอกชื่อ-นามสกุลได้สูงสุด 3 คนที่แถบด้านบน)</div>';
+    }
+    const listHtml = names.map((n, i) => `<li>${i + 1}. ${escapeHtml(n)}</li>`).join('');
+    return `<div class="bg-slate-950/80 border border-teal-700/40 rounded-lg p-3 text-xs">
+      <div class="text-teal-300 font-semibold mb-1">รายชื่อผู้เรียน (${names.length} คน)</div>
+      <ul class="space-y-0.5 text-slate-200">${listHtml}</ul>
+    </div>`;
+  }
+
+  function buildPlainSummaryText() {
+    const prog = evaluateProgress();
+    const names = getStudentNames();
+    const studentLine = names.length > 0 ? names.map((n, i) => `${i + 1}. ${n}`).join(' | ') : 'ไม่ได้ระบุชื่อ';
+    const nowStr = new Date().toLocaleString('th-TH');
+    return [
+      '=== ผลการปฏิบัติการ VLAN Lab Simulator (Cisco Packet Tracer 9.0.1) ===',
+      `ผู้เรียน: ${studentLine}`,
+      `คะแนนรวม: ${prog.score} / 100`,
+      `- ด่าน 1 เชื่อมสายสัญญาณ: ${prog.linksCount}/5`,
+      `- ด่าน 2 Access VLAN 10 & 20: ${prog.accessCount}/4`,
+      `- ด่าน 3 802.1Q Trunk (Native 99): ${prog.trunkCount}/2`,
+      `- ด่าน 4 ทดสอบ PDU (Ping): ${prog.testsCount}/3`,
+      `เวลาบันทึก: ${nowStr}`
+    ].join('\n');
+  }
+
+  function copySummaryToClipboard() {
+    const text = buildPlainSummaryText();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => {
+        sfxSuccess();
+        showToast('คัดลอกสรุปผลคะแนนพร้อมรายชื่อผู้เรียนแล้ว', 'success');
+      }).catch(() => fallbackCopyText(text));
+    } else {
+      fallbackCopyText(text);
+    }
+  }
+
+  function fallbackCopyText(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+      sfxSuccess();
+      showToast('คัดลอกสรุปผลคะแนนพร้อมรายชื่อผู้เรียนแล้ว', 'success');
+    } catch (e) {
+      sfxError();
+      showToast('ไม่สามารถคัดลอกอัตโนมัติได้ กรุณาจับภาพหน้าจอสรุปผลแทน', 'warn');
+    }
+    document.body.removeChild(ta);
+  }
+
+  // --- Modals ---
+  function openModal(title, htmlBody, btnText, showCopyBtn) {
+    document.getElementById('modalTitle').textContent = title;
+    document.getElementById('modalBody').innerHTML = htmlBody;
+    document.getElementById('modalActionBtn').textContent = btnText || 'เข้าใจแล้ว';
+    document.getElementById('copySummaryBtn').classList.toggle('hidden', !showCopyBtn);
+    document.getElementById('modalBackdrop').classList.remove('hidden');
+  }
+
+  function closeModal() {
+    document.getElementById('modalBackdrop').classList.add('hidden');
+  }
+
+  function showGuideModal() {
+    openModal(
+      'คู่มือปฏิบัติการ VLAN Lab (Cisco Packet Tracer 9.0.1)',
+      `<p>คุณได้รับมอบหมายในฐานะ<strong>นักวิเคราะห์เครือข่าย</strong> ให้ติดตั้งระบบ VLAN แยกแผนกขาย (VLAN 10) และแผนกบุคคล (VLAN 20) บนอาคาร 2 ชั้น:</p>
+       <ol class="list-decimal pl-5 space-y-1.5 text-xs text-slate-300">
+         <li><strong>กรอกชื่อผู้เรียน (ไม่บังคับ):</strong> กรอกชื่อ-นามสกุลได้ 1–3 คนที่แถบด้านบนเพื่อแสดงในใบสรุปคะแนน</li>
+         <li><strong>ด่าน 1 (เดินสาย):</strong> ใช้<strong>สายตรง</strong>ต่อ PC เข้าสวิตช์ และใช้<strong>สายไขว้</strong>ต่อ SW-FL1 กับ SW-FL2</li>
+         <li><strong>ด่าน 2 (Access VLAN):</strong> เปิด CLI ของทั้ง 2 สวิตช์ สร้าง VLAN 10, 20 และกำหนด Fa0/1 → VLAN 10, Fa0/2 → VLAN 20</li>
+         <li><strong>ด่าน 3 (802.1Q Trunk):</strong> ตั้งพอร์ต Gi0/1 เป็น Trunk พร้อมเปลี่ยน Native VLAN เป็น 99 ทั้งสองฝั่ง</li>
+         <li><strong>ด่าน 4 (ทดสอบ PDU):</strong> ส่ง Ping ข้ามชั้นใน VLAN เดียวกันให้สำเร็จ และทดสอบ Ping ข้าม VLAN เพื่อยืนยันว่าถูกกั้น</li>
+       </ol>`,
+      'เริ่มลงมือทำ',
+      false
+    );
+  }
+
+  function showSummaryModal() {
+    const prog = evaluateProgress();
+    openModal(
+      `สรุปผลปฏิบัติการ VLAN Lab (${prog.score} / 100 คะแนน)`,
+      `${buildStudentRosterHtml()}
+       <div class="grid grid-cols-2 gap-2 text-xs mono">
+         <div class="bg-slate-950 border border-slate-800 rounded-lg p-2.5">ด่าน 1 สายสัญญาณ: <span class="text-teal-300 font-bold">${prog.linksCount}/5</span></div>
+         <div class="bg-slate-950 border border-slate-800 rounded-lg p-2.5">ด่าน 2 Access VLAN: <span class="text-indigo-300 font-bold">${prog.accessCount}/4</span></div>
+         <div class="bg-slate-950 border border-slate-800 rounded-lg p-2.5">ด่าน 3 802.1Q Trunk: <span class="text-amber-300 font-bold">${prog.trunkCount}/2</span></div>
+         <div class="bg-slate-950 border border-slate-800 rounded-lg p-2.5">ด่าน 4 ทดสอบ PDU: <span class="text-emerald-300 font-bold">${prog.testsCount}/3</span></div>
+       </div>
+       <p class="text-xs text-slate-400">กดปุ่ม "คัดลอกผลคะแนนส่งครู" เพื่อนำข้อความสรุปผลไปวางส่งงานได้ทันที</p>`,
+      'กลับไปที่ห้องแล็บ',
+      true
+    );
+  }
+
+  function showVictoryModal() {
+    sfxVictory();
+    openModal(
+      'ผ่านการรับรองปฏิบัติการ VLAN 802.1Q (100/100 คะแนน)!',
+      `${buildStudentRosterHtml()}
+       <p class="text-emerald-300 font-semibold">ยินดีด้วย! คุณออกแบบ เดินสาย กำหนดค่า และตรวจสอบระบบเครือข่าย VLAN เบื้องต้นได้ครบถ้วนตามมาตรฐานนักวิเคราะห์เครือข่ายแล้ว</p>
+       <ul class="list-disc pl-5 space-y-1 text-xs text-slate-300">
+         <li>พอร์ต Access แยก Broadcast Domain ระหว่างแผนกได้แม้เสียบอยู่บนสวิตช์ตัวเดียวกัน</li>
+         <li>ลิงก์ 802.1Q Trunk ติดแท็ก 4 ไบต์ (VID 10/20) ส่งข้อมูลข้ามสวิตช์ได้ด้วยสายเพียงเส้นเดียว</li>
+         <li>การเปลี่ยน Native VLAN เป็น 99 และปิด DTP ช่วยป้องกันช่องโหว่ VLAN Hopping ในระบบจริง</li>
+       </ul>`,
+      'สำรวจต่อในโหมดอิสระ',
+      true
+    );
+  }
+
+  // --- Event Listeners ---
+  document.getElementById('toolSelectBtn').addEventListener('click', () => { ensureAudio(); state.activeTool = 'select'; state.cableStartNode = null; sfxClick(); renderAll(); });
+  document.getElementById('toolStraightBtn').addEventListener('click', () => { ensureAudio(); state.activeTool = 'straight'; state.cableStartNode = null; sfxClick(); renderAll(); });
+  document.getElementById('toolCrossoverBtn').addEventListener('click', () => { ensureAudio(); state.activeTool = 'crossover'; state.cableStartNode = null; sfxClick(); renderAll(); });
+
+  document.getElementById('autoWireBtn').addEventListener('click', () => {
+    ensureAudio();
+    REQUIRED_LINKS.forEach(l => { state.links[l.id] = true; });
+    state.activeTool = 'select';
+    state.cableStartNode = null;
+    sfxSuccess();
+    showToast('ต่อสายครบทั้ง 5 เส้นเรียบร้อย! เข้าสู่ด่าน 2 ตั้งค่า CLI ได้เลย', 'success');
+    renderAll();
+  });
+
+  document.getElementById('tabSw1').addEventListener('click', () => { ensureAudio(); state.selectedSwitch = 'SW-FL1'; sfxClick(); renderAll(); });
+  document.getElementById('tabSw2').addEventListener('click', () => { ensureAudio(); state.selectedSwitch = 'SW-FL2'; sfxClick(); renderAll(); });
+
+  const cliInput = document.getElementById('cliInput');
+  document.getElementById('cliRunBtn').addEventListener('click', () => {
+    ensureAudio();
+    executeCliCommand(state.selectedSwitch, cliInput.value);
+    cliInput.value = '';
+    cliInput.focus();
+  });
+  cliInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      ensureAudio();
+      executeCliCommand(state.selectedSwitch, cliInput.value);
+      cliInput.value = '';
+    }
+  });
+
+  document.querySelectorAll('.show-chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      ensureAudio();
+      executeCliCommand(state.selectedSwitch, btn.getAttribute('data-showcmd'));
+    });
+  });
+
+  document.getElementById('applyFullPresetBtn').addEventListener('click', () => {
+    ensureAudio();
+    applyFullPreset(state.selectedSwitch);
+  });
+
+  document.getElementById('sendPduBtn').addEventListener('click', () => {
+    ensureAudio();
+    const s = document.getElementById('pduSourceSelect').value;
+    const d = document.getElementById('pduDestSelect').value;
+    startPduTest(s, d);
+  });
+
+  document.getElementById('simSpeedBtn').addEventListener('click', () => {
+    ensureAudio();
+    state.slowSim = !state.slowSim;
+    document.getElementById('simSpeedBtn').textContent = state.slowSim ? 'โหมด: Simulation (ช้า)' : 'โหมด: Realtime (เร็ว)';
+    sfxClick();
+  });
+
+  document.getElementById('soundToggleBtn').addEventListener('click', () => {
+    soundEnabled = !soundEnabled;
+    document.getElementById('soundToggleBtn').textContent = soundEnabled ? 'เสียง: เปิด' : 'เสียง: ปิด';
+    if (soundEnabled) { ensureAudio(); sfxClick(); }
+  });
+
+  document.getElementById('summaryModalBtn').addEventListener('click', () => { ensureAudio(); sfxClick(); showSummaryModal(); });
+  document.getElementById('guideModalBtn').addEventListener('click', () => { ensureAudio(); sfxClick(); showGuideModal(); });
+  document.getElementById('copySummaryBtn').addEventListener('click', () => { ensureAudio(); copySummaryToClipboard(); });
+  document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+  document.getElementById('modalActionBtn').addEventListener('click', closeModal);
+
+  STUDENT_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('input', saveStudentNames);
+  });
+
+  document.getElementById('resetGameBtn').addEventListener('click', () => {
+    ensureAudio();
+    initState();
+    sfxClick();
+    showToast('รีเซ็ตแบบจำลองใหม่เรียบร้อย', 'info');
+    renderAll();
+  });
+
+  document.querySelectorAll('.mission-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      ensureAudio();
+      sfxClick();
+      const step = btn.getAttribute('data-step');
+      if (step === '1') {
+        state.activeTool = 'straight';
+        showToast('ด่าน 1: เลือกสายตรง (PC–Switch) หรือสายไขว้ (Switch–Switch) แล้วคลิกอุปกรณ์', 'info');
+      } else if (step === '2') {
+        state.activeTool = 'select';
+        showToast('ด่าน 2: คลิก SW-FL1 / SW-FL2 เพื่อตั้งค่า VLAN 10 และ VLAN 20', 'info');
+      } else if (step === '3') {
+        state.activeTool = 'select';
+        showToast('ด่าน 3: เปิด Gi0/1 เป็น Trunk พร้อม Native VLAN 99 ทั้งสองสวิตช์', 'info');
+      } else {
+        showToast('ด่าน 4: เลือกต้นทาง–ปลายทางด้านล่างแล้วกด "ส่งแพ็กเก็ต (Ping)"', 'info');
+      }
+      renderAll();
+    });
+  });
+
+  window.addEventListener('resize', resizeCanvas);
+  window.addEventListener('load', () => {
+    initState();
+    loadStudentNames();
+    resizeCanvas();
+    renderAll();
+    if (animFrameId) cancelAnimationFrame(animFrameId);
+    renderLoop();
+  });
+})();
+</script>
+</body>
+</html>
