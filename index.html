@@ -774,8 +774,12 @@
             <span>2. ข้าม VLAN (2911 + 2960 + 2 PC)</span>
             <span class="mono text-[10px] text-emerald-300">L3</span>
           </button>
+          <button id="sbTplDhcpBtn" type="button" class="w-full text-left px-3 py-2 rounded-xl bg-slate-950/80 hover:bg-amber-950/50 border border-slate-800 hover:border-amber-500/45 text-xs text-slate-200 transition flex items-center justify-between">
+            <span>3. แจก IP อัตโนมัติ DHCP (2911 + 2 VLAN)</span>
+            <span class="mono text-[10px] text-amber-300">DHCP</span>
+          </button>
           <button id="sbTplClearBtn" type="button" class="w-full text-left px-3 py-2 rounded-xl bg-slate-950/80 hover:bg-rose-950/45 border border-slate-800 hover:border-rose-500/45 text-xs text-slate-300 hover:text-rose-200 transition flex items-center justify-between">
-            <span>3. ล้างกระดานว่าง (เริ่มเองทั้งหมด)</span>
+            <span>4. ล้างกระดานว่าง (เริ่มเองทั้งหมด)</span>
             <span class="mono text-[10px] text-rose-300">CLR</span>
           </button>
         </div>
@@ -2910,15 +2914,19 @@
         name: o.name || `PC-${num}`,
         x: pos.x,
         y: pos.y,
-        ip: o.ip || `192.168.1.${10 + num}`,
-        mask: o.mask || '255.255.255.0',
-        gw: o.gw || '192.168.1.1',
-        dns: o.dns || '8.8.8.8',
+        ip: o.ip !== undefined ? o.ip : `192.168.1.${10 + num}`,
+        mask: o.mask !== undefined ? o.mask : '255.255.255.0',
+        gw: o.gw !== undefined ? o.gw : '192.168.1.1',
+        dns: o.dns !== undefined ? o.dns : '8.8.8.8',
+        ipMode: o.ipMode || 'static', // 'static' | 'dhcp'
+        dhcpStatus: o.dhcpStatus || '',
+        dhcpServer: o.dhcpServer || '',
+        dhcpPool: o.dhcpPool || '',
         mac: sbGenMac(num * 31 + sb.nodes.length),
         portUp: true,
         cmdLogs: [
           'Cisco Packet Tracer PC Command Line 1.0',
-          'พิมพ์ "help" เพื่อดูคำสั่ง (ipconfig, ping <ip>, tracert <ip>, arp -a, cls)'
+          'พิมพ์ "help" เพื่อดูคำสั่ง (ipconfig, ipconfig /renew, /release, ping, tracert, arp -a, cls)'
         ],
         cmdHistory: []
       };
@@ -2956,14 +2964,18 @@
         x: pos.x,
         y: pos.y,
         interfaces: {
-          'Gi0/0': { ip: o.gi00Ip || '', mask: '255.255.255.0', up: true, description: '' },
-          'Gi0/1': { ip: o.gi01Ip || '', mask: '255.255.255.0', up: true, description: '' },
-          'Gi0/2': { ip: '', mask: '255.255.255.0', up: true, description: '' }
+          'Gi0/0': { ip: o.gi00Ip || '', mask: '255.255.255.0', up: true, description: '', helperAddress: '' },
+          'Gi0/1': { ip: o.gi01Ip || '', mask: '255.255.255.0', up: true, description: '', helperAddress: '' },
+          'Gi0/2': { ip: '', mask: '255.255.255.0', up: true, description: '', helperAddress: '' }
         },
         subinterfaces: o.subinterfaces ? JSON.parse(JSON.stringify(o.subinterfaces)) : {},
         staticRoutes: o.staticRoutes ? JSON.parse(JSON.stringify(o.staticRoutes)) : [],
+        dhcpPools: o.dhcpPools ? JSON.parse(JSON.stringify(o.dhcpPools)) : {},
+        dhcpExcluded: o.dhcpExcluded ? JSON.parse(JSON.stringify(o.dhcpExcluded)) : [],
+        dhcpBindings: [],
         cliMode: 'user',
         currentIface: null,
+        currentDhcpPool: null,
         cliHistory: [],
         eqIosLogs: ['! Equivalent Cisco IOS Commands will appear here when using Config tab'],
         saved: false,
@@ -3198,6 +3210,273 @@
 
     sb.selectedId = r1.id;
     sbRenderUI();
+  }
+
+  function sbLoadDhcpTemplate() {
+    sbClearAll();
+    const w = sbW || 650;
+    const h = sbH || 515;
+    const r1 = sbAddNode('router', {
+      name: 'R1',
+      x: w * 0.5,
+      y: h * 0.19,
+      subinterfaces: {
+        'Gi0/0.10': { parent: 'Gi0/0', vlan: 10, ip: '192.168.10.1', mask: '255.255.255.0', up: true, native: false, helperAddress: '' },
+        'Gi0/0.20': { parent: 'Gi0/0', vlan: 20, ip: '192.168.20.1', mask: '255.255.255.0', up: true, native: false, helperAddress: '' }
+      },
+      dhcpExcluded: [
+        { start: '192.168.10.1', end: '192.168.10.10' },
+        { start: '192.168.20.1', end: '192.168.20.10' }
+      ],
+      dhcpPools: {
+        'VLAN10_POOL': { name: 'VLAN10_POOL', network: '192.168.10.0', mask: '255.255.255.0', defaultRouter: '192.168.10.1', dnsServer: '8.8.8.8', domainName: 'school.local' },
+        'VLAN20_POOL': { name: 'VLAN20_POOL', network: '192.168.20.0', mask: '255.255.255.0', defaultRouter: '192.168.20.1', dnsServer: '8.8.8.8', domainName: 'school.local' }
+      }
+    });
+    const sw = sbAddNode('switch', { name: 'SW-1', x: w * 0.5, y: h * 0.43 });
+    const pc1 = sbAddNode('pc', { name: 'PC-Sales', ip: '0.0.0.0', mask: '0.0.0.0', gw: '0.0.0.0', dns: '0.0.0.0', ipMode: 'dhcp', x: w * 0.24, y: h * 0.62 });
+    const pc2 = sbAddNode('pc', { name: 'PC-HR', ip: '0.0.0.0', mask: '0.0.0.0', gw: '0.0.0.0', dns: '0.0.0.0', ipMode: 'dhcp', x: w * 0.76, y: h * 0.62 });
+
+    sbConnectNodes(r1.id, sw.id, true);
+    sbConnectNodes(pc1.id, sw.id, true);
+    sbConnectNodes(pc2.id, sw.id, true);
+
+    sw.ports['Gi0/1'].mode = 'trunk';
+    sw.ports['Gi0/1'].nativeVlan = 99;
+    sw.ports['Fa0/1'].mode = 'access';
+    sw.ports['Fa0/1'].accessVlan = 10;
+    sw.ports['Fa0/2'].mode = 'access';
+    sw.ports['Fa0/2'].accessVlan = 20;
+
+    // Immediately lease IPs via DORA so the template demonstrates working DHCP right away!
+    sbRequestDhcpLease(pc1, true);
+    sbRequestDhcpLease(pc2, true);
+
+    sb.selectedId = r1.id;
+    sbRenderUI();
+  }
+
+  // --- IPv4 & DHCP DORA Server/Client Engine (Cisco Packet Tracer Compatible) ---
+  function intToIp(num) {
+    return [(num >>> 24) & 255, (num >>> 16) & 255, (num >>> 8) & 255, num & 255].join('.');
+  }
+
+  function sbIsIpExcluded(routerNode, ipInt) {
+    const list = routerNode.dhcpExcluded || [];
+    for (const ex of list) {
+      const s = ipToInt(ex.start);
+      const e = ipToInt(ex.end || ex.start);
+      if (s !== null && e !== null && ipInt >= Math.min(s, e) && ipInt <= Math.max(s, e)) return true;
+    }
+    return false;
+  }
+
+  function sbReleaseDhcpLease(pc) {
+    sb.nodes.forEach(n => {
+      if (n.kind === 'router' && Array.isArray(n.dhcpBindings)) {
+        n.dhcpBindings = n.dhcpBindings.filter(b => b.pcId !== pc.id && b.mac !== pc.mac);
+      }
+    });
+    pc.ip = '0.0.0.0';
+    pc.mask = '0.0.0.0';
+    pc.gw = '0.0.0.0';
+    pc.dns = '0.0.0.0';
+    pc.dhcpServer = '';
+    pc.dhcpPool = '';
+    pc.dhcpStatus = 'IP address released (0.0.0.0)';
+  }
+
+  function sbFindDhcpGatewayRouter(pc) {
+    const srcInfo = sbGetPcVlan(pc.id);
+    if (!srcInfo.connected || srcInfo.down || !srcInfo.peer) return null;
+
+    // Direct PC -> Router
+    if (srcInfo.peer.kind === 'router') {
+      const r = srcInfo.peer;
+      const inf = r.interfaces[srcInfo.peerPort];
+      if (inf && inf.up && inf.ip) {
+        return { router: r, iface: srcInfo.peerPort, ip: inf.ip, mask: inf.mask, helperAddress: inf.helperAddress || '', path: [pc.id, r.id], tags: {} };
+      }
+      return null;
+    }
+
+    // Via Switch(es) -> Router matching PC's VLAN
+    if (srcInfo.peer.kind === 'switch') {
+      const res = sbFindL2Path(srcInfo.peer.id, (cNode, cPort, nNode, nPort, vid) => {
+        if (nNode.kind !== 'router') return null;
+        const phys = nNode.interfaces[nPort];
+        if (!phys || !phys.up) return null;
+        const swP = cNode.ports[cPort];
+        if (!swP || swP.shutdown) return null;
+
+        if (swP.mode === 'trunk') {
+          const subEntry = Object.entries(nNode.subinterfaces).find(([, s]) => s.parent === nPort && Number(s.vlan) === Number(vid) && s.up && s.ip);
+          if (subEntry) {
+            const [sk, s] = subEntry;
+            return { matched: true, tagged: true, meta: { router: nNode, iface: sk, ip: s.ip, mask: s.mask, helperAddress: s.helperAddress || '' } };
+          }
+          if (Number(swP.nativeVlan) === Number(vid) && phys.ip) {
+            return { matched: true, tagged: false, meta: { router: nNode, iface: nPort, ip: phys.ip, mask: phys.mask, helperAddress: phys.helperAddress || '' } };
+          }
+          return null;
+        } else {
+          if (swP.accessVlan !== vid || !phys.ip) return null;
+          return { matched: true, tagged: false, meta: { router: nNode, iface: nPort, ip: phys.ip, mask: phys.mask, helperAddress: phys.helperAddress || '' } };
+        }
+      }, srcInfo.vlan);
+
+      if (res.ok && res.meta) {
+        return {
+          router: res.meta.router,
+          iface: res.meta.iface,
+          ip: res.meta.ip,
+          mask: res.meta.mask,
+          helperAddress: res.meta.helperAddress || '',
+          path: [pc.id, ...res.path],
+          tags: res.tags || {}
+        };
+      }
+    }
+    return null;
+  }
+
+  function sbAllocateFromPool(dhcpRouter, pool, pc, gwIp) {
+    const netInt = ipToInt(pool.network);
+    const maskInt = ipToInt(pool.mask);
+    if (netInt === null || maskInt === null) return null;
+
+    const baseNet = (netInt & maskInt) >>> 0;
+    const invMask = (~maskInt) >>> 0;
+    const bcast = (baseNet | invMask) >>> 0;
+    if (bcast - baseNet < 2) return null;
+
+    const usedIps = new Set();
+    // Reserve router interfaces & subinterfaces
+    sb.nodes.forEach(n => {
+      if (n.kind === 'pc' && n.id !== pc.id && n.ip) usedIps.add(n.ip.trim());
+      if (n.kind === 'router') {
+        sbGetRouterOwnIps(n).forEach(x => usedIps.add(x.ip.trim()));
+      }
+    });
+    if (pool.defaultRouter) usedIps.add(pool.defaultRouter.trim());
+    if (gwIp) usedIps.add(gwIp.trim());
+    (dhcpRouter.dhcpBindings || []).forEach(b => {
+      if (b.pcId !== pc.id && b.mac !== pc.mac) usedIps.add(b.ip.trim());
+    });
+
+    const maxScan = Math.min(bcast - 1, baseNet + 512);
+    for (let cand = baseNet + 1; cand <= maxScan; cand++) {
+      if (sbIsIpExcluded(dhcpRouter, cand)) continue;
+      const candStr = intToIp(cand);
+      if (usedIps.has(candStr)) continue;
+      return candStr;
+    }
+    return null;
+  }
+
+  function sbAssignApipa(pc, reasonMsg) {
+    const seed = parseInt(pc.mac.slice(-4), 16) || (Math.floor(Math.random() * 60000) + 1);
+    const oct3 = ((seed >> 8) % 253) + 1;
+    const oct4 = (seed % 253) + 1;
+    pc.ipMode = 'dhcp';
+    pc.ip = `169.254.${oct3}.${oct4}`;
+    pc.mask = '255.255.0.0';
+    pc.gw = '0.0.0.0';
+    pc.dns = '0.0.0.0';
+    pc.dhcpServer = '';
+    pc.dhcpPool = '';
+    pc.dhcpStatus = 'DHCP failed. APIPA is being used.';
+    return { ok: false, apipa: true, ip: pc.ip, reason: reasonMsg || 'ไม่พบ DHCP Server หรือ Pool ที่ตรงวง — ใช้ APIPA (169.254.x.x)' };
+  }
+
+  function sbRequestDhcpLease(pc, silent) {
+    // Clear previous lease for this PC
+    sb.nodes.forEach(n => {
+      if (n.kind === 'router' && Array.isArray(n.dhcpBindings)) {
+        n.dhcpBindings = n.dhcpBindings.filter(b => b.pcId !== pc.id && b.mac !== pc.mac);
+      }
+    });
+    pc.ipMode = 'dhcp';
+
+    const gwInfo = sbFindDhcpGatewayRouter(pc);
+    if (!gwInfo) {
+      const fail = sbAssignApipa(pc, `${pc.name} ไม่พบ Router 2911 (DHCP Server) ในวง VLAN เดียวกัน — ใช้ APIPA ${pc.ip}`);
+      if (!silent) {
+        sfxError();
+        sbShowToast(`DHCP Failed (${pc.name}): ไม่พบ Router DHCP Server ใช้ APIPA ${pc.ip}`, 'warn');
+        sbLogPdu({ src: pc.name, dst: 'DHCP', ok: false, reason: fail.reason });
+      }
+      return fail;
+    }
+
+    // 1. Try local DHCP pools on the gateway router
+    let dhcpRouter = gwInfo.router;
+    let dhcpServerIp = gwInfo.ip;
+    let matchedPool = Object.values(dhcpRouter.dhcpPools || {}).find(p => p.network && p.mask && sameSubnet(gwInfo.ip, p.mask, p.network, p.mask));
+
+    // 2. If not local and ip helper-address is configured, relay to target router!
+    if (!matchedPool && gwInfo.helperAddress) {
+      const helperIp = gwInfo.helperAddress.trim();
+      const targetRouter = sb.nodes.find(n => n.kind === 'router' && sbGetRouterOwnIps(n).some(x => x.ip.trim() === helperIp));
+      if (targetRouter) {
+        const relayPool = Object.values(targetRouter.dhcpPools || {}).find(p => p.network && p.mask && sameSubnet(gwInfo.ip, p.mask, p.network, p.mask));
+        if (relayPool) {
+          dhcpRouter = targetRouter;
+          dhcpServerIp = helperIp;
+          matchedPool = relayPool;
+        }
+      }
+    }
+
+    if (!matchedPool) {
+      const fail = sbAssignApipa(pc, `พบ ${gwInfo.router.name} (${gwInfo.ip}) แต่ยังไม่ได้สร้าง ip dhcp pool ที่ตรงวง — ใช้ APIPA ${pc.ip}`);
+      if (!silent) {
+        sfxError();
+        sbShowToast(`DHCP Failed: ${gwInfo.router.name} ยังไม่มี DHCP Pool ที่ตรงวง ${gwInfo.ip}`, 'warn');
+        sbLogPdu({ src: pc.name, dst: gwInfo.router.name, ok: false, reason: fail.reason });
+      }
+      return fail;
+    }
+
+    const leasedIp = sbAllocateFromPool(dhcpRouter, matchedPool, pc, gwInfo.ip);
+    if (!leasedIp) {
+      const fail = sbAssignApipa(pc, `DHCP Pool "${matchedPool.name}" บน ${dhcpRouter.name} ไม่มี IP ว่างเหลือ (ถูก Exclude หรือเต็มแล้ว)`);
+      if (!silent) {
+        sfxError();
+        sbShowToast(fail.reason, 'error');
+        sbLogPdu({ src: pc.name, dst: dhcpRouter.name, ok: false, reason: fail.reason });
+      }
+      return fail;
+    }
+
+    // Success! Apply DORA lease
+    pc.ip = leasedIp;
+    pc.mask = matchedPool.mask;
+    pc.gw = matchedPool.defaultRouter || gwInfo.ip;
+    pc.dns = matchedPool.dnsServer || '0.0.0.0';
+    pc.dhcpServer = dhcpServerIp;
+    pc.dhcpPool = matchedPool.name;
+    pc.dhcpStatus = 'DHCP request successful';
+
+    if (!dhcpRouter.dhcpBindings) dhcpRouter.dhcpBindings = [];
+    dhcpRouter.dhcpBindings.push({
+      ip: leasedIp,
+      mac: pc.mac,
+      pcId: pc.id,
+      pcName: pc.name,
+      poolName: matchedPool.name,
+      type: 'Automatic'
+    });
+
+    const reason = `DHCP DORA สำเร็จจาก ${dhcpRouter.name} (${matchedPool.name}) → ได้รับ IP ${leasedIp}`;
+    if (!silent) {
+      const forward = gwInfo.path;
+      const back = [...forward].reverse().slice(1);
+      const tags = Object.assign({}, gwInfo.tags);
+      Object.keys(gwInfo.tags).forEach(k => { const [u, v] = k.split('->'); tags[`${v}->${u}`] = gwInfo.tags[k]; });
+      sbLaunchPacket(pc, dhcpRouter, [...forward, ...back], tags, 'success', reason, dhcpRouter.id);
+    }
+    return { ok: true, ip: leasedIp, mask: pc.mask, gw: pc.gw, dns: pc.dns, server: dhcpRouter.name, pool: matchedPool.name, reason };
   }
 
   // --- IPv4 & L2/L3 Forwarding Engine for Sandbox ---
@@ -3778,8 +4057,8 @@
         sbCtx.textAlign = 'center';
         sbCtx.fillText(n.name, n.x, n.y - h / 2 - 7);
         sbCtx.font = '500 9.5px "JetBrains Mono", monospace';
-        sbCtx.fillStyle = '#94A3B8';
-        sbCtx.fillText(n.ip, n.x, n.y + h / 2 + 13);
+        sbCtx.fillStyle = n.ipMode === 'dhcp' ? (n.ip.startsWith('169.254.') ? '#FDA4AF' : '#FDE68A') : '#94A3B8';
+        sbCtx.fillText(n.ipMode === 'dhcp' ? `${n.ip} · DHCP` : n.ip, n.x, n.y + h / 2 + 13);
         if (pcInfo.connected && pcInfo.peer && pcInfo.peer.kind === 'switch') {
           sbCtx.font = '700 9px "JetBrains Mono", monospace';
           sbCtx.fillStyle = sbVlanColor(pcInfo.vlan);
@@ -4083,6 +4362,10 @@
     ensureAudio(); sfxSuccess(); sbLoadRoasTemplate();
     sbShowToast('โหลดผัง Inter-VLAN (2911 + 2960 + VLAN 10/20) — ลองส่ง PDU ข้ามเครื่องได้เลย!', 'success');
   });
+  document.getElementById('sbTplDhcpBtn').addEventListener('click', () => {
+    ensureAudio(); sfxSuccess(); sbLoadDhcpTemplate();
+    sbShowToast('โหลดผัง DHCP + Inter-VLAN (R1 แจก IP ให้ VLAN 10 & 20 อัตโนมัติแล้ว!)', 'success');
+  });
   document.getElementById('sbTplClearBtn').addEventListener('click', () => {
     ensureAudio(); sfxClick(); sbClearAll();
     sbShowToast('ล้างกระดาน Sandbox ว่างเรียบร้อย', 'info');
@@ -4328,7 +4611,9 @@
 
     if (p0 === 'help' || p0 === '?') {
       pc.cmdLogs.push('Available commands:');
-      pc.cmdLogs.push('  ipconfig [/all]   - แสดงค่า IP, Subnet Mask, Gateway และ MAC');
+      pc.cmdLogs.push('  ipconfig [/all]   - แสดงค่า IP, Subnet Mask, Gateway, DHCP และ MAC');
+      pc.cmdLogs.push('  ipconfig /renew   - ขอรับ IP ใหม่จาก DHCP Server (DORA)');
+      pc.cmdLogs.push('  ipconfig /release - คืนค่า IP ที่เช่ามาจาก DHCP (0.0.0.0)');
       pc.cmdLogs.push('  ping <ip>         - ทดสอบส่ง ICMP Echo Request ไปยังปลายทาง');
       pc.cmdLogs.push('  tracert <ip>      - ตรวจสอบเส้นทาง (Hops) ที่แพ็กเก็ตวิ่งผ่าน');
       pc.cmdLogs.push('  arp -a            - แสดงตาราง ARP ในวง Subnet เดียวกัน');
@@ -4338,13 +4623,41 @@
     }
 
     if (p0 === 'ipconfig') {
+      const flag = parts[1] ? parts[1].toLowerCase() : '';
+      if (flag === '/release') {
+        sbReleaseDhcpLease(pc);
+        pc.cmdLogs.push('IP Address......................: 0.0.0.0');
+        pc.cmdLogs.push('Subnet Mask.....................: 0.0.0.0');
+        pc.cmdLogs.push('Default Gateway.................: 0.0.0.0');
+        pc.cmdLogs.push('[OK] DHCP lease released.');
+        sfxClick();
+        sbRenderUI();
+        return;
+      }
+      if (flag === '/renew') {
+        pc.cmdLogs.push('Renewing IP address via DHCP (Discover → Offer → Request → Ack)...');
+        const res = sbRequestDhcpLease(pc, false);
+        pc.cmdLogs.push(`   IPv4 Address. . . . . . . . . . : ${pc.ip}`);
+        pc.cmdLogs.push(`   Subnet Mask . . . . . . . . . . : ${pc.mask}`);
+        pc.cmdLogs.push(`   Default Gateway . . . . . . . . : ${pc.gw || '0.0.0.0'}`);
+        pc.cmdLogs.push(`   DNS Servers . . . . . . . . . . : ${pc.dns || '0.0.0.0'}`);
+        if (res.ok) {
+          pc.cmdLogs.push(`[OK] DHCP request successful (${res.server} · Pool: ${res.pool})`);
+        } else {
+          pc.cmdLogs.push(`% DHCP failed. APIPA is being used. (${res.reason})`);
+        }
+        sbRenderUI();
+        return;
+      }
       const pcInfo = sbGetPcVlan(pc.id);
-      const all = parts[1] && parts[1].toLowerCase() === '/all';
+      const all = flag === '/all';
       pc.cmdLogs.push('');
       pc.cmdLogs.push('FastEthernet0 Connection:');
       if (all) {
         pc.cmdLogs.push(`   Host Name . . . . . . . . . . . : ${pc.name}`);
         pc.cmdLogs.push(`   Physical Address. . . . . . . . : ${pc.mac}`);
+        pc.cmdLogs.push(`   DHCP Enabled. . . . . . . . . . : ${pc.ipMode === 'dhcp' ? 'Yes' : 'No'}`);
+        if (pc.dhcpServer) pc.cmdLogs.push(`   DHCP Server . . . . . . . . . . : ${pc.dhcpServer} (${pc.dhcpPool})`);
         pc.cmdLogs.push(`   Link Status . . . . . . . . . . : ${pcInfo.connected && !pcInfo.down ? `Up (${pcInfo.peer ? pcInfo.peer.name : ''} VLAN ${pcInfo.vlan})` : 'Media disconnected'}`);
       }
       pc.cmdLogs.push(`   IPv4 Address. . . . . . . . . . : ${pc.ip}`);
@@ -4434,6 +4747,7 @@
     if (node.cliMode === 'priv') return `${node.name}#`;
     if (node.cliMode === 'config') return `${node.name}(config)#`;
     if (node.cliMode === 'vlan') return `${node.name}(config-vlan)#`;
+    if (node.cliMode === 'dhcp') return `${node.name}(dhcp-config)#`;
     if (node.cliMode === 'range') return `${node.name}(config-if-range)#`;
     if (node.cliMode === 'svi') return `${node.name}(config-if)#`;
     if (node.cliMode === 'iface') return `${node.name}(config-if)#`;
@@ -4493,12 +4807,24 @@
         out.push('!');
       });
     } else {
+      (node.dhcpExcluded || []).forEach(ex => {
+        out.push(`ip dhcp excluded-address ${ex.start}${ex.end && ex.end !== ex.start ? ' ' + ex.end : ''}`);
+      });
+      Object.values(node.dhcpPools || {}).forEach(pl => {
+        out.push(`ip dhcp pool ${pl.name}`);
+        if (pl.network && pl.mask) out.push(` network ${pl.network} ${pl.mask}`);
+        if (pl.defaultRouter) out.push(` default-router ${pl.defaultRouter}`);
+        if (pl.dnsServer) out.push(` dns-server ${pl.dnsServer}`);
+        if (pl.domainName) out.push(` domain-name ${pl.domainName}`);
+        out.push('!');
+      });
       Object.keys(node.interfaces).forEach(ifn => {
         const inf = node.interfaces[ifn];
         out.push(`interface ${ifn}`);
         if (inf.description) out.push(` description ${inf.description}`);
         if (inf.ip) out.push(` ip address ${inf.ip} ${inf.mask}`);
         else out.push(' no ip address');
+        if (inf.helperAddress) out.push(` ip helper-address ${inf.helperAddress}`);
         if (!inf.up) out.push(' shutdown');
         out.push('!');
       });
@@ -4507,6 +4833,7 @@
         out.push(`interface ${sk}`);
         out.push(` encapsulation dot1Q ${s.vlan}${s.native ? ' native' : ''}`);
         if (s.ip) out.push(` ip address ${s.ip} ${s.mask}`);
+        if (s.helperAddress) out.push(` ip helper-address ${s.helperAddress}`);
         if (!s.up) out.push(' shutdown');
         out.push('!');
       });
@@ -4546,20 +4873,21 @@
         node.logs.push('  show vlan brief, show int trunk, show running-config, show mac address-table, wr');
       } else {
         node.logs.push('Router 2911 IOS Commands: enable, conf t, hostname <NAME>, int <gi0/0..2 | gi0/0.10>, no int gi0/0.10,');
-        node.logs.push('  encapsulation dot1Q <VLAN> [native], ip address <IP> <MASK>, no ip address, shut/no shut,');
-        node.logs.push('  ip route <NET> <MASK> <NEXT-HOP>, no ip route <NET> <MASK> <NEXT-HOP>, ping <IP>,');
-        node.logs.push('  show ip int brief, show ip route, show running-config, wr');
+        node.logs.push('  encapsulation dot1Q <VLAN> [native], ip address <IP> <MASK>, ip helper-address <IP>, shut/no shut,');
+        node.logs.push('  ip dhcp excluded-address <START> [END], ip dhcp pool <NAME> -> network / default-router / dns-server,');
+        node.logs.push('  ip route <NET> <MASK> <NEXT-HOP>, ping <IP>, show ip int brief, show ip route,');
+        node.logs.push('  show ip dhcp binding, show ip dhcp pool, show running-config, clear ip dhcp binding *, wr');
       }
       sfxClick(); finish(); return;
     }
 
     if (p0 === 'end') {
-      node.cliMode = 'priv'; node.currentIface = null; node.currentVlan = null; node.currentRange = null;
+      node.cliMode = 'priv'; node.currentIface = null; node.currentVlan = null; node.currentRange = null; node.currentDhcpPool = null;
       sfxClick(); finish(); return;
     }
     if (p0 === 'exit') {
-      if (['vlan', 'iface', 'subif', 'range', 'svi'].includes(node.cliMode)) {
-        node.cliMode = 'config'; node.currentIface = null; node.currentVlan = null; node.currentRange = null;
+      if (['vlan', 'iface', 'subif', 'range', 'svi', 'dhcp'].includes(node.cliMode)) {
+        node.cliMode = 'config'; node.currentIface = null; node.currentVlan = null; node.currentRange = null; node.currentDhcpPool = null;
       } else if (node.cliMode === 'config') node.cliMode = 'priv';
       else if (node.cliMode === 'priv') node.cliMode = 'user';
       sfxClick(); finish(); return;
@@ -4621,7 +4949,24 @@
         }
       } else {
         // Router show commands
-        if (sub.includes('route')) {
+        if (sub.includes('dhcp') && sub.includes('bind')) {
+          node.logs.push('IP address       Hardware address   Pool              Type');
+          node.logs.push('---------------  -----------------  ----------------  ---------');
+          const bnds = node.dhcpBindings || [];
+          if (bnds.length === 0) node.logs.push('(ยังไม่มีเครื่องที่เช่า IP จาก DHCP Server นี้)');
+          bnds.forEach(b => {
+            node.logs.push(`${b.ip.padEnd(16)} ${b.mac.padEnd(18)} ${b.poolName.padEnd(17)} Automatic (${b.pcName})`);
+          });
+        } else if (sub.includes('dhcp') && sub.includes('pool')) {
+          const pools = Object.values(node.dhcpPools || {});
+          if (pools.length === 0) node.logs.push('(ยังไม่ได้สร้าง ip dhcp pool)');
+          pools.forEach(pl => {
+            const cnt = (node.dhcpBindings || []).filter(b => b.poolName === pl.name).length;
+            node.logs.push(`Pool ${pl.name} :`);
+            node.logs.push(`  Network: ${pl.network || '-'} ${pl.mask || ''}  Default-Router: ${pl.defaultRouter || '-'}  DNS: ${pl.dnsServer || '-'}`);
+            node.logs.push(`  Leased addresses: ${cnt}`);
+          });
+        } else if (sub.includes('route')) {
           node.logs.push('Codes: C - connected, S - static');
           sbGetRouterOwnIps(node).forEach(rinf => {
             node.logs.push(`C    ${rinf.ip}/${sbMaskPrefixLen(rinf.mask)} is directly connected, ${rinf.iface}`);
@@ -4677,6 +5022,10 @@
       if (/^conf(igure)?\s+t(erminal)?$/i.test(cmd)) {
         node.cliMode = 'config';
         node.logs.push('Enter configuration commands, one per line. End with CNTL/Z.');
+        sfxClick();
+      } else if (node.kind === 'router' && /^clear\s+ip\s+dhcp\s+binding/i.test(cmd)) {
+        node.dhcpBindings = [];
+        node.logs.push('[OK] Cleared all DHCP bindings.');
         sfxClick();
       } else if (/^copy\s+run(ning-config)?\s+start(up-config)?$/i.test(cmd) || lower === 'wr' || lower === 'write') {
         node.saved = true;
@@ -4813,6 +5162,68 @@
 
     // --- Router 2911 Config Modes ---
     if (node.kind === 'router') {
+      // DHCP Pool & Excluded Address commands (Cisco Packet Tracer IOS)
+      if (/^no\s+ip\s+dhcp\s+excluded-address\s+([\d.]+)(?:\s+([\d.]+))?$/i.test(cmd)) {
+        const m = cmd.match(/^no\s+ip\s+dhcp\s+excluded-address\s+([\d.]+)(?:\s+([\d.]+))?$/i);
+        const s = m[1], e = m[2] || m[1];
+        node.dhcpExcluded = (node.dhcpExcluded || []).filter(x => !(x.start === s && (x.end || x.start) === e));
+        node.logs.push(`[OK] Removed DHCP excluded-address ${s}${e !== s ? ' ' + e : ''}`);
+        sfxClick(); finish(); return;
+      }
+      if (/^ip\s+dhcp\s+excluded-address\s+([\d.]+)(?:\s+([\d.]+))?$/i.test(cmd)) {
+        const m = cmd.match(/^ip\s+dhcp\s+excluded-address\s+([\d.]+)(?:\s+([\d.]+))?$/i);
+        const s = m[1], e = m[2] || m[1];
+        if (ipToInt(s) === null || ipToInt(e) === null) { node.logs.push('% Invalid IP address'); sfxError(); finish(); return; }
+        if (!node.dhcpExcluded) node.dhcpExcluded = [];
+        node.dhcpExcluded.push({ start: s, end: e });
+        node.logs.push(`[OK] Excluded DHCP range ${s}${e !== s ? ' - ' + e : ''}`);
+        sfxSuccess(); finish(); return;
+      }
+      if (/^no\s+ip\s+dhcp\s+pool\s+(\S+)$/i.test(cmd)) {
+        const pname = parts[4];
+        if (node.dhcpPools && node.dhcpPools[pname]) {
+          delete node.dhcpPools[pname];
+          node.logs.push(`[OK] Deleted DHCP pool "${pname}"`);
+          sfxClick();
+        } else { node.logs.push(`% DHCP pool "${pname}" not found`); sfxError(); }
+        finish(); return;
+      }
+      if (/^ip\s+dhcp\s+pool\s+(\S+)$/i.test(cmd)) {
+        const pname = parts[3];
+        if (!node.dhcpPools) node.dhcpPools = {};
+        if (!node.dhcpPools[pname]) {
+          node.dhcpPools[pname] = { name: pname, network: '', mask: '255.255.255.0', defaultRouter: '', dnsServer: '', domainName: '' };
+        }
+        node.cliMode = 'dhcp';
+        node.currentDhcpPool = pname;
+        node.currentIface = null;
+        node.logs.push(`[OK] Entering DHCP pool "${pname}"`);
+        sfxClick(); finish(); return;
+      }
+      if (node.cliMode === 'dhcp' && node.currentDhcpPool && node.dhcpPools[node.currentDhcpPool]) {
+        const pl = node.dhcpPools[node.currentDhcpPool];
+        if (/^network\s+([\d.]+)\s+([\d.]+)$/i.test(cmd)) {
+          if (ipToInt(parts[1]) === null || ipToInt(parts[2]) === null) { node.logs.push('% Invalid network/mask'); sfxError(); }
+          else { pl.network = parts[1]; pl.mask = parts[2]; node.logs.push(`[OK] Pool ${pl.name} network ${pl.network} ${pl.mask}`); sfxSuccess(); }
+          finish(); return;
+        }
+        if (/^default-router\s+([\d.]+)$/i.test(cmd)) {
+          if (ipToInt(parts[1]) === null) { node.logs.push('% Invalid IP'); sfxError(); }
+          else { pl.defaultRouter = parts[1]; node.logs.push(`[OK] Pool ${pl.name} default-router ${pl.defaultRouter}`); sfxSuccess(); }
+          finish(); return;
+        }
+        if (/^dns-server\s+([\d.]+)$/i.test(cmd)) {
+          if (ipToInt(parts[1]) === null) { node.logs.push('% Invalid IP'); sfxError(); }
+          else { pl.dnsServer = parts[1]; node.logs.push(`[OK] Pool ${pl.name} dns-server ${pl.dnsServer}`); sfxSuccess(); }
+          finish(); return;
+        }
+        if (/^domain-name\s+(\S+)$/i.test(cmd)) {
+          pl.domainName = parts[1];
+          node.logs.push(`[OK] Pool ${pl.name} domain-name ${pl.domainName}`);
+          sfxClick(); finish(); return;
+        }
+      }
+
       if (/^no\s+ip\s+route\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)$/i.test(cmd)) {
         node.staticRoutes = (node.staticRoutes || []).filter(r => !(r.net === parts[3] && r.mask === parts[4] && r.nextHop === parts[5]));
         node.logs.push(`[OK] Removed static route ${parts[3]}`); sfxClick(); finish(); return;
@@ -4862,6 +5273,10 @@
           node.logs.push(`[OK] 802.1Q VLAN ${target.vlan}${target.native ? ' (native)' : ''} on ${node.currentIface}`); sfxSuccess();
         } else if (/^no\s+ip\s+add(ress)?$/i.test(cmd)) {
           target.ip = ''; node.logs.push(`[OK] Cleared IP on ${node.currentIface}`); sfxClick();
+        } else if (/^no\s+ip\s+helper-address$/i.test(cmd)) {
+          target.helperAddress = ''; node.logs.push(`[OK] Removed ip helper-address on ${node.currentIface}`); sfxClick();
+        } else if (/^ip\s+helper-address\s+([\d.]+)$/i.test(cmd)) {
+          target.helperAddress = parts[2]; node.logs.push(`[OK] DHCP Relay helper-address ${target.helperAddress} on ${node.currentIface}`); sfxSuccess();
         } else if (/^ip\s+add(ress)?\s+([\d.]+)\s+([\d.]+)$/i.test(cmd)) {
           target.ip = parts[2]; target.mask = parts[3];
           node.logs.push(`[OK] ${node.currentIface} IP ${target.ip} ${target.mask}`); sfxSuccess();
@@ -4889,7 +5304,7 @@
     const val = inputEl.value.trim();
     if (!val) return;
     const dict = isRouter
-      ? ['enable', 'configure terminal', 'hostname ', 'interface gi0/0', 'interface gi0/0.', 'encapsulation dot1Q ', 'ip address ', 'ip route ', 'no shutdown', 'shutdown', 'show ip interface brief', 'show ip route', 'show running-config', 'ping ', 'copy running-config startup-config', 'exit', 'end']
+      ? ['enable', 'configure terminal', 'hostname ', 'ip dhcp excluded-address ', 'ip dhcp pool ', 'network ', 'default-router ', 'dns-server ', 'domain-name ', 'interface gi0/0', 'interface gi0/0.', 'encapsulation dot1Q ', 'ip address ', 'ip helper-address ', 'ip route ', 'no shutdown', 'shutdown', 'show ip interface brief', 'show ip route', 'show ip dhcp binding', 'show ip dhcp pool', 'show running-config', 'clear ip dhcp binding *', 'ping ', 'copy running-config startup-config', 'exit', 'end']
       : ['enable', 'configure terminal', 'hostname ', 'vlan ', 'name ', 'interface fa0/', 'interface gi0/1', 'interface range fa0/1-4', 'switchport mode access', 'switchport mode trunk', 'switchport access vlan ', 'switchport trunk native vlan ', 'switchport trunk allowed vlan ', 'switchport nonegotiate', 'spanning-tree portfast', 'spanning-tree bpduguard enable', 'no shutdown', 'shutdown', 'show vlan brief', 'show interfaces trunk', 'show running-config', 'show mac address-table', 'copy running-config startup-config', 'exit', 'end'];
     const match = dict.find(d => d.toLowerCase().startsWith(val.toLowerCase()));
     if (match) inputEl.value = match;
@@ -4996,6 +5411,18 @@
                     <span>Port Status: <strong class="${node.portUp ? 'text-emerald-300' : 'text-rose-300'}">${node.portUp ? 'On' : 'Off'}</strong></span>
                   </label>
                 </div>
+                <div class="flex flex-wrap items-center gap-4 text-xs text-slate-200 bg-slate-900/70 border border-slate-800 rounded-xl px-3 py-2">
+                  <span class="text-slate-400 font-semibold">IP Configuration:</span>
+                  <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input type="radio" name="ptPcFaMode" value="dhcp" ${node.ipMode === 'dhcp' ? 'checked' : ''} class="accent-amber-400">
+                    <span class="font-semibold text-amber-200">DHCP</span>
+                  </label>
+                  <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input type="radio" name="ptPcFaMode" value="static" ${node.ipMode !== 'dhcp' ? 'checked' : ''} class="accent-cyan-400">
+                    <span class="font-semibold text-cyan-200">Static</span>
+                  </label>
+                  ${node.ipMode === 'dhcp' && node.dhcpStatus ? `<span class="mono text-[11px] ml-auto ${node.dhcpStatus.includes('successful') ? 'text-emerald-300' : 'text-rose-300'}">${escapeHtml(node.dhcpStatus)}</span>` : ''}
+                </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label class="block text-[11px] text-slate-400 mb-1">MAC Address</label>
@@ -5007,14 +5434,17 @@
                   </div>
                   <div>
                     <label class="block text-[11px] text-slate-400 mb-1">IPv4 Address</label>
-                    <input id="ptPcCfgIp" type="text" value="${escapeHtml(node.ip)}" class="tech-input w-full rounded-lg px-3 py-1.5 text-xs mono text-white">
+                    <input id="ptPcCfgIp" type="text" value="${escapeHtml(node.ip)}" ${node.ipMode === 'dhcp' ? 'disabled' : ''} class="tech-input w-full rounded-lg px-3 py-1.5 text-xs mono ${node.ipMode === 'dhcp' ? 'text-amber-200 opacity-75' : 'text-white'}">
                   </div>
                   <div>
                     <label class="block text-[11px] text-slate-400 mb-1">Subnet Mask</label>
-                    <input id="ptPcCfgMask" type="text" value="${escapeHtml(node.mask)}" class="tech-input w-full rounded-lg px-3 py-1.5 text-xs mono text-white">
+                    <input id="ptPcCfgMask" type="text" value="${escapeHtml(node.mask)}" ${node.ipMode === 'dhcp' ? 'disabled' : ''} class="tech-input w-full rounded-lg px-3 py-1.5 text-xs mono ${node.ipMode === 'dhcp' ? 'text-slate-400 opacity-75' : 'text-white'}">
                   </div>
                 </div>
-                <button id="ptPcCfgSaveBtn" type="button" class="btn-primary-glow px-4 py-2 rounded-xl text-white text-xs font-semibold">บันทึกค่า FastEthernet0</button>
+                ${node.ipMode === 'dhcp'
+                  ? '<button id="ptPcFaRenewBtn" type="button" class="px-4 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/45 text-amber-200 text-xs font-semibold">↻ ขอรับ IP ใหม่ (DHCP Renew)</button>'
+                  : '<button id="ptPcCfgSaveBtn" type="button" class="btn-primary-glow px-4 py-2 rounded-xl text-white text-xs font-semibold">บันทึกค่า FastEthernet0</button>'
+                }
               ` : `
                 <h3 class="text-sm font-bold text-white pb-2 border-b border-slate-800">Global Settings</h3>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -5039,6 +5469,14 @@
         bodyEl.querySelectorAll('[data-pt-sub]').forEach(b => b.addEventListener('click', () => { ensureAudio(); sfxClick(); ptWin.subPage = b.getAttribute('data-pt-sub'); renderPtModal(); }));
         const pOn = document.getElementById('ptPcPortOn');
         if (pOn) pOn.addEventListener('change', () => { node.portUp = pOn.checked; sfxClick(); sbRenderUI(); renderPtModal(); });
+        bodyEl.querySelectorAll('input[name="ptPcFaMode"]').forEach(r => r.addEventListener('change', () => {
+          ensureAudio();
+          if (r.value === 'dhcp') { sbRequestDhcpLease(node, false); }
+          else { node.ipMode = 'static'; node.dhcpStatus = ''; sfxClick(); }
+          sbRenderUI(); renderPtModal();
+        }));
+        const faRenew = document.getElementById('ptPcFaRenewBtn');
+        if (faRenew) faRenew.addEventListener('click', () => { ensureAudio(); sbRequestDhcpLease(node, false); sbRenderUI(); renderPtModal(); });
         const saveFa = document.getElementById('ptPcCfgSaveBtn');
         if (saveFa) saveFa.addEventListener('click', () => {
           const ip = document.getElementById('ptPcCfgIp').value.trim();
@@ -5083,42 +5521,81 @@
       }
 
       if (ptWin.pcApp === 'ip') {
+        const isDhcp = node.ipMode === 'dhcp';
+        const dhcpOk = node.dhcpStatus && node.dhcpStatus.includes('successful');
         bodyEl.innerHTML = `
           <div class="bg-slate-950/85 border border-slate-800 rounded-2xl p-4 space-y-4">
-            <div class="flex items-center justify-between pb-2.5 border-b border-slate-800">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-800">
               <div class="flex items-center gap-2">
                 <button id="ptPcBackHome" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200">← Desktop</button>
                 <h3 class="text-sm font-bold text-white">IP Configuration — ${escapeHtml(node.name)}</h3>
               </div>
-              <span class="mono text-[11px] px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-400/35">Static</span>
+              <span class="mono text-[11px] px-2.5 py-0.5 rounded-full border ${isDhcp ? 'bg-amber-500/15 text-amber-300 border-amber-400/40' : 'bg-cyan-500/15 text-cyan-300 border-cyan-400/35'}">${isDhcp ? 'DHCP' : 'Static'}</span>
             </div>
+
+            <!-- Cisco Packet Tracer Radio Toggle: DHCP vs Static -->
+            <div class="flex flex-wrap items-center gap-5 bg-slate-900/80 border border-slate-800 rounded-xl px-4 py-2.5">
+              <span class="text-xs font-semibold text-slate-300">IP Configuration:</span>
+              <label class="inline-flex items-center gap-2 text-xs cursor-pointer">
+                <input id="ptRadioDhcp" type="radio" name="ptIpModeRadio" value="dhcp" ${isDhcp ? 'checked' : ''} class="accent-amber-400 w-4 h-4">
+                <span class="font-bold ${isDhcp ? 'text-amber-300' : 'text-slate-300'}">DHCP</span>
+              </label>
+              <label class="inline-flex items-center gap-2 text-xs cursor-pointer">
+                <input id="ptRadioStatic" type="radio" name="ptIpModeRadio" value="static" ${!isDhcp ? 'checked' : ''} class="accent-cyan-400 w-4 h-4">
+                <span class="font-bold ${!isDhcp ? 'text-cyan-300' : 'text-slate-300'}">Static</span>
+              </label>
+              ${isDhcp && node.dhcpStatus ? `
+                <span id="ptDhcpStatusText" class="mono text-xs font-semibold ml-auto ${dhcpOk ? 'text-emerald-300' : 'text-rose-300'}">
+                  ${dhcpOk ? '✓ ' : '⚠ '}${escapeHtml(node.dhcpStatus)}${node.dhcpPool ? ` (${escapeHtml(node.dhcpPool)})` : ''}
+                </span>
+              ` : ''}
+            </div>
+
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl">
               <div>
                 <label class="block text-[11px] text-slate-400 mb-1">IPv4 Address</label>
-                <input id="ptIpAddr" type="text" value="${escapeHtml(node.ip)}" class="tech-input w-full rounded-lg px-3 py-2 text-xs mono text-cyan-200">
+                <input id="ptIpAddr" type="text" value="${escapeHtml(node.ip)}" ${isDhcp ? 'disabled' : ''} class="tech-input w-full rounded-lg px-3 py-2 text-xs mono ${isDhcp ? 'text-amber-200 opacity-80' : 'text-cyan-200'}">
               </div>
               <div>
                 <label class="block text-[11px] text-slate-400 mb-1">Subnet Mask</label>
-                <input id="ptIpMask" type="text" value="${escapeHtml(node.mask)}" class="tech-input w-full rounded-lg px-3 py-2 text-xs mono text-slate-100">
+                <input id="ptIpMask" type="text" value="${escapeHtml(node.mask)}" ${isDhcp ? 'disabled' : ''} class="tech-input w-full rounded-lg px-3 py-2 text-xs mono ${isDhcp ? 'text-slate-400 opacity-80' : 'text-slate-100'}">
               </div>
               <div>
                 <label class="block text-[11px] text-slate-400 mb-1">Default Gateway</label>
-                <input id="ptIpGw" type="text" value="${escapeHtml(node.gw)}" class="tech-input w-full rounded-lg px-3 py-2 text-xs mono text-emerald-200">
+                <input id="ptIpGw" type="text" value="${escapeHtml(node.gw)}" ${isDhcp ? 'disabled' : ''} class="tech-input w-full rounded-lg px-3 py-2 text-xs mono ${isDhcp ? 'text-emerald-300/80 opacity-80' : 'text-emerald-200'}">
               </div>
               <div>
                 <label class="block text-[11px] text-slate-400 mb-1">DNS Server</label>
-                <input id="ptIpDns" type="text" value="${escapeHtml(node.dns || '')}" class="tech-input w-full rounded-lg px-3 py-2 text-xs mono text-slate-200">
+                <input id="ptIpDns" type="text" value="${escapeHtml(node.dns || '')}" ${isDhcp ? 'disabled' : ''} class="tech-input w-full rounded-lg px-3 py-2 text-xs mono ${isDhcp ? 'text-slate-400 opacity-80' : 'text-slate-200'}">
               </div>
             </div>
             <div class="flex flex-wrap items-center gap-2 pt-1">
-              <button id="ptIpApplyBtn" type="button" class="btn-primary-glow px-4 py-2 rounded-xl text-white text-xs font-semibold">บันทึกค่า IP Configuration</button>
+              ${isDhcp
+                ? '<button id="ptIpRenewBtn" type="button" class="px-4 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 text-xs font-semibold transition">↻ Renew DHCP (ขอ IP ใหม่)</button>'
+                : '<button id="ptIpApplyBtn" type="button" class="btn-primary-glow px-4 py-2 rounded-xl text-white text-xs font-semibold">บันทึกค่า Static IP</button>'
+              }
               <button id="ptIpOpenCmdBtn" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 text-xs font-semibold">เปิด Command Prompt →</button>
             </div>
           </div>
         `;
         document.getElementById('ptPcBackHome').addEventListener('click', () => { ensureAudio(); sfxClick(); ptWin.pcApp = 'home'; renderPtModal(); });
         document.getElementById('ptIpOpenCmdBtn').addEventListener('click', () => { ensureAudio(); sfxClick(); ptWin.pcApp = 'cmd'; renderPtModal(); });
-        document.getElementById('ptIpApplyBtn').addEventListener('click', () => {
+        bodyEl.querySelectorAll('input[name="ptIpModeRadio"]').forEach(r => r.addEventListener('change', () => {
+          ensureAudio();
+          if (r.value === 'dhcp') {
+            sbRequestDhcpLease(node, false);
+          } else {
+            node.ipMode = 'static';
+            node.dhcpStatus = '';
+            sfxClick();
+          }
+          sbRenderUI();
+          renderPtModal();
+        }));
+        const renewBtn = document.getElementById('ptIpRenewBtn');
+        if (renewBtn) renewBtn.addEventListener('click', () => { ensureAudio(); sbRequestDhcpLease(node, false); sbRenderUI(); renderPtModal(); });
+        const applyBtn = document.getElementById('ptIpApplyBtn');
+        if (applyBtn) applyBtn.addEventListener('click', () => {
           const ip = document.getElementById('ptIpAddr').value.trim();
           const mk = document.getElementById('ptIpMask').value.trim();
           const gw = document.getElementById('ptIpGw').value.trim();
@@ -5126,7 +5603,7 @@
           if (ipToInt(ip) === null || ipToInt(mk) === null || (gw && ipToInt(gw) === null)) {
             sfxError(); sbShowToast('รูปแบบ IP / Subnet Mask / Gateway ไม่ถูกต้อง', 'error'); return;
           }
-          node.ip = ip; node.mask = mk; node.gw = gw; node.dns = dns;
+          node.ipMode = 'static'; node.ip = ip; node.mask = mk; node.gw = gw; node.dns = dns; node.dhcpStatus = '';
           sfxSuccess(); sbShowToast(`บันทึก IP ${node.name} (${node.ip}) สำเร็จ`, 'success');
           sbRenderUI(); renderPtModal();
         });
@@ -5135,7 +5612,7 @@
 
       // PC Command Prompt App
       const otherPcs = sb.nodes.filter(n => n.kind === 'pc' && n.id !== node.id);
-      const suggestedCmds = ['ipconfig', 'ipconfig /all', ...(node.gw ? [`ping ${node.gw}`] : []), ...otherPcs.slice(0, 2).map(p => `ping ${p.ip}`), ...otherPcs.slice(0, 1).map(p => `tracert ${p.ip}`), 'arp -a', 'cls'];
+      const suggestedCmds = ['ipconfig', 'ipconfig /all', 'ipconfig /renew', 'ipconfig /release', ...(node.gw && node.gw !== '0.0.0.0' ? [`ping ${node.gw}`] : []), ...otherPcs.slice(0, 2).map(p => `ping ${p.ip}`), ...otherPcs.slice(0, 1).map(p => `tracert ${p.ip}`), 'arp -a', 'cls'];
       bodyEl.innerHTML = `
         <div class="bg-slate-950/90 border border-slate-800 rounded-2xl overflow-hidden flex flex-col">
           <div class="bg-slate-900/95 border-b border-slate-800 px-3.5 py-2 flex items-center justify-between">
@@ -5195,7 +5672,7 @@
     if (ptWin.tab === 'cli') {
       const isRouter = node.kind === 'router';
       const cliChips = isRouter
-        ? ['enable', 'conf t', 'int gi0/0', 'no shut', 'int gi0/0.10', 'encapsulation dot1q 10', 'ip address 192.168.10.1 255.255.255.0', 'show ip int brief', 'show ip route', 'show running-config', 'end', 'wr']
+        ? ['enable', 'conf t', 'ip dhcp excluded-address 192.168.10.1 192.168.10.10', 'ip dhcp pool VLAN10_POOL', 'network 192.168.10.0 255.255.255.0', 'default-router 192.168.10.1', 'dns-server 8.8.8.8', 'int gi0/0.10', 'encapsulation dot1q 10', 'ip address 192.168.10.1 255.255.255.0', 'show ip dhcp binding', 'show ip dhcp pool', 'show ip route', 'show running-config', 'end', 'wr']
         : ['enable', 'conf t', 'vlan 10', 'name SALES', 'int fa0/1', 'switchport mode access', 'switchport access vlan 10', 'int gi0/1', 'switchport mode trunk', 'switchport trunk native vlan 99', 'show vlan brief', 'show int trunk', 'show running-config', 'end', 'wr'];
 
       bodyEl.innerHTML = `
@@ -5472,6 +5949,9 @@
     // ======================= CONFIG TAB: 2911 ROUTER =======================
     const rIfNames = Object.keys(node.interfaces);
     const subKeys = Object.keys(node.subinterfaces);
+    const poolList = Object.values(node.dhcpPools || {});
+    const exclList = node.dhcpExcluded || [];
+    const bindList = node.dhcpBindings || [];
     let rRight = '';
 
     if (ptWin.subPage === 'settings') {
@@ -5485,6 +5965,88 @@
           <div class="flex items-end gap-2">
             <button id="ptRSaveNameBtn" type="button" class="btn-primary-glow px-3.5 py-1.5 rounded-lg text-white text-xs font-semibold">เปลี่ยน Hostname</button>
             <button id="ptRWrBtn" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 text-xs font-semibold">Save (wr)</button>
+          </div>
+        </div>
+      `;
+    } else if (ptWin.subPage === 'dhcp') {
+      rRight = `
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800">
+          <h3 class="text-sm font-bold text-amber-300">DHCP Server (ip dhcp pool &amp; excluded-address)</h3>
+          <button id="ptRQuickDhcpBtn" type="button" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/45 text-amber-200 text-[11px] font-semibold">⚡ สร้าง Pool ตัวอย่าง (VLAN 10 &amp; 20)</button>
+        </div>
+
+        <!-- Add DHCP Pool Form -->
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-1">Pool Name</label>
+            <input id="ptDhcpName" type="text" placeholder="VLAN10_POOL" class="tech-input w-full rounded-lg px-2 py-1.5 text-xs mono text-white">
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-1">Network IP</label>
+            <input id="ptDhcpNet" type="text" placeholder="192.168.10.0" class="tech-input w-full rounded-lg px-2 py-1.5 text-xs mono text-cyan-200">
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-1">Subnet Mask</label>
+            <input id="ptDhcpMask" type="text" value="255.255.255.0" class="tech-input w-full rounded-lg px-2 py-1.5 text-xs mono text-white">
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-1">Default Router</label>
+            <input id="ptDhcpGw" type="text" placeholder="192.168.10.1" class="tech-input w-full rounded-lg px-2 py-1.5 text-xs mono text-emerald-200">
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-1">DNS Server</label>
+            <input id="ptDhcpDns" type="text" value="8.8.8.8" class="tech-input w-full rounded-lg px-2 py-1.5 text-xs mono text-slate-200">
+          </div>
+        </div>
+        <button id="ptDhcpAddPoolBtn" type="button" class="btn-primary-glow px-4 py-1.5 rounded-lg text-white text-xs font-semibold">+ สร้าง / อัปเดต DHCP Pool</button>
+
+        <!-- Active Pools -->
+        <div class="space-y-1.5 max-h-28 overflow-y-auto cli-scroll">
+          ${poolList.length === 0
+            ? '<div class="text-xs text-slate-500 py-1">ยังไม่มี DHCP Pool — เพิ่มด้านบนหรือพิมพ์ ip dhcp pool ใน CLI</div>'
+            : poolList.map(pl => `
+                <div class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-amber-500/30 mono text-[11px]">
+                  <div>
+                    <span class="text-amber-300 font-bold">${escapeHtml(pl.name)}</span>
+                    <span class="text-slate-300 ml-2">${escapeHtml(pl.network)}/${sbMaskPrefixLen(pl.mask)} · GW ${escapeHtml(pl.defaultRouter || '-')} · DNS ${escapeHtml(pl.dnsServer || '-')}</span>
+                  </div>
+                  <button type="button" data-del-pool="${escapeHtml(pl.name)}" class="pt-del-pool text-[10px] text-rose-300 hover:text-rose-200">Remove</button>
+                </div>
+              `).join('')
+          }
+        </div>
+
+        <!-- Excluded Address Range -->
+        <div class="pt-2 border-t border-slate-800/80 space-y-2">
+          <div class="text-[11px] font-semibold text-slate-300">Excluded Addresses (ip dhcp excluded-address)</div>
+          <div class="flex flex-wrap gap-2 items-center">
+            <input id="ptExclStart" type="text" placeholder="Start IP เช่น 192.168.10.1" class="tech-input flex-1 min-w-[130px] rounded-lg px-2.5 py-1 text-xs mono text-white">
+            <input id="ptExclEnd" type="text" placeholder="End IP เช่น 192.168.10.10" class="tech-input flex-1 min-w-[130px] rounded-lg px-2.5 py-1 text-xs mono text-white">
+            <button id="ptAddExclBtn" type="button" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs text-slate-200 font-semibold">+ Exclude</button>
+          </div>
+          ${exclList.length > 0 ? `
+            <div class="flex flex-wrap gap-1.5">
+              ${exclList.map((ex, i) => `
+                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-slate-950 border border-slate-700 mono text-[10px] text-slate-300">
+                  ${escapeHtml(ex.start)}${ex.end && ex.end !== ex.start ? ' – ' + escapeHtml(ex.end) : ''}
+                  <button type="button" data-del-excl="${i}" class="pt-del-excl text-rose-400 hover:text-rose-200">✕</button>
+                </span>
+              `).join('')}
+            </div>
+          ` : ''}
+        </div>
+
+        <!-- Active Leases / Bindings -->
+        <div class="pt-2 border-t border-slate-800/80 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold text-slate-300">DHCP Bindings (เครื่องที่เช่า IP แล้ว: ${bindList.length})</span>
+            ${bindList.length > 0 ? '<button id="ptClearBindBtn" type="button" class="text-[10px] text-rose-300 hover:text-rose-200 underline">Clear Bindings</button>' : ''}
+          </div>
+          <div class="max-h-24 overflow-y-auto cli-scroll space-y-1 mono text-[11px]">
+            ${bindList.length === 0
+              ? '<div class="text-slate-500">ยังไม่มีเครื่อง PC รับ IP จาก DHCP Server นี้</div>'
+              : bindList.map(b => `<div class="flex items-center justify-between px-2.5 py-1 rounded bg-slate-950/90 border border-emerald-500/25"><span class="text-emerald-300 font-bold">${escapeHtml(b.ip)}</span><span class="text-slate-300">${escapeHtml(b.pcName)} (${escapeHtml(b.mac)})</span><span class="text-amber-300 text-[10px]">${escapeHtml(b.poolName)}</span></div>`).join('')
+            }
           </div>
         </div>
       `;
@@ -5583,9 +6145,15 @@
             <label class="block text-[11px] text-slate-400 mb-1">Subnet Mask</label>
             <input id="ptRIfMask" type="text" value="${escapeHtml(inf.mask)}" class="tech-input w-full rounded-lg px-3 py-1.5 text-xs mono text-white">
           </div>
-          <div class="sm:col-span-2">
-            <label class="block text-[11px] text-slate-400 mb-1">Description</label>
-            <input id="ptRIfDesc" type="text" value="${escapeHtml(inf.description || '')}" placeholder="เช่น Uplink to SW-1" class="tech-input w-full rounded-lg px-3 py-1.5 text-xs mono text-slate-200">
+          <div class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Description</label>
+              <input id="ptRIfDesc" type="text" value="${escapeHtml(inf.description || '')}" placeholder="เช่น Uplink to SW-1" class="tech-input w-full rounded-lg px-3 py-1.5 text-xs mono text-slate-200">
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">IP Helper-Address (DHCP Relay)</label>
+              <input id="ptRIfHelper" type="text" value="${escapeHtml(inf.helperAddress || '')}" placeholder="ไม่บังคับ เช่น 10.0.0.2" class="tech-input w-full rounded-lg px-3 py-1.5 text-xs mono text-amber-200">
+            </div>
           </div>
         </div>
         <button id="ptRIfSaveBtn" type="button" class="btn-primary-glow px-4 py-1.5 rounded-lg text-white text-xs font-semibold">บันทึกค่า ${ifn}</button>
@@ -5597,6 +6165,11 @@
         <div class="md:col-span-4 bg-slate-950/80 border border-slate-800 rounded-xl p-2.5 space-y-1">
           <div class="text-[10px] uppercase tracking-wider text-slate-500 font-bold px-2 py-1">GLOBAL</div>
           <button type="button" data-pt-sub="settings" class="w-full text-left px-3 py-1.5 rounded-lg text-xs font-medium ${ptWin.subPage === 'settings' ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/40' : 'text-slate-300 hover:bg-slate-900'}">Settings</button>
+          <div class="text-[10px] uppercase tracking-wider text-slate-500 font-bold px-2 pt-2 pb-1">SERVICES</div>
+          <button type="button" data-pt-sub="dhcp" class="w-full text-left px-3 py-1.5 rounded-lg text-xs font-medium flex items-center justify-between ${ptWin.subPage === 'dhcp' ? 'bg-amber-500/20 text-amber-200 border border-amber-400/45' : 'text-slate-300 hover:bg-slate-900'}">
+            <span>DHCP Server</span>
+            <span class="mono text-[10px] text-amber-300">${poolList.length}</span>
+          </button>
           <div class="text-[10px] uppercase tracking-wider text-slate-500 font-bold px-2 pt-2 pb-1">ROUTING</div>
           <button type="button" data-pt-sub="static" class="w-full text-left px-3 py-1.5 rounded-lg text-xs font-medium flex items-center justify-between ${ptWin.subPage === 'static' ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/40' : 'text-slate-300 hover:bg-slate-900'}">
             <span>Static</span>
@@ -5644,6 +6217,79 @@
       node.saved = true;
       sbRecordEqIos(node, [`${node.name}# copy running-config startup-config`, 'Building configuration... [OK]']);
       sfxSuccess(); sbShowToast(`บันทึก Running-Config ของ ${node.name} เรียบร้อย`, 'success'); renderPtModal();
+    });
+    // DHCP Server Config GUI bindings
+    const quickDhcp = document.getElementById('ptRQuickDhcpBtn');
+    if (quickDhcp) quickDhcp.addEventListener('click', () => {
+      if (!node.dhcpPools) node.dhcpPools = {};
+      if (!node.dhcpExcluded) node.dhcpExcluded = [];
+      node.dhcpExcluded = [
+        { start: '192.168.10.1', end: '192.168.10.10' },
+        { start: '192.168.20.1', end: '192.168.20.10' }
+      ];
+      node.dhcpPools['VLAN10_POOL'] = { name: 'VLAN10_POOL', network: '192.168.10.0', mask: '255.255.255.0', defaultRouter: '192.168.10.1', dnsServer: '8.8.8.8', domainName: 'school.local' };
+      node.dhcpPools['VLAN20_POOL'] = { name: 'VLAN20_POOL', network: '192.168.20.0', mask: '255.255.255.0', defaultRouter: '192.168.20.1', dnsServer: '8.8.8.8', domainName: 'school.local' };
+      sbRecordEqIos(node, [
+        `${node.name}(config)# ip dhcp excluded-address 192.168.10.1 192.168.10.10`,
+        `${node.name}(config)# ip dhcp pool VLAN10_POOL`,
+        `${node.name}(dhcp-config)# network 192.168.10.0 255.255.255.0`,
+        `${node.name}(dhcp-config)# default-router 192.168.10.1`,
+        `${node.name}(dhcp-config)# dns-server 8.8.8.8`,
+        `${node.name}(config)# ip dhcp excluded-address 192.168.20.1 192.168.20.10`,
+        `${node.name}(config)# ip dhcp pool VLAN20_POOL`,
+        `${node.name}(dhcp-config)# network 192.168.20.0 255.255.255.0`,
+        `${node.name}(dhcp-config)# default-router 192.168.20.1`
+      ]);
+      sfxSuccess(); sbShowToast('สร้าง DHCP Pool สำหรับ VLAN 10 & 20 เรียบร้อย! ไปเปิด DHCP บน PC ได้เลย', 'success');
+      sbRenderUI(); renderPtModal();
+    });
+    const addPoolBtn = document.getElementById('ptDhcpAddPoolBtn');
+    if (addPoolBtn) addPoolBtn.addEventListener('click', () => {
+      const name = document.getElementById('ptDhcpName').value.trim().replace(/\s+/g, '_');
+      const network = document.getElementById('ptDhcpNet').value.trim();
+      const mask = document.getElementById('ptDhcpMask').value.trim();
+      const defaultRouter = document.getElementById('ptDhcpGw').value.trim();
+      const dnsServer = document.getElementById('ptDhcpDns').value.trim();
+      if (!name || ipToInt(network) === null || ipToInt(mask) === null || (defaultRouter && ipToInt(defaultRouter) === null)) {
+        sfxError(); sbShowToast('กรุณากรอก Pool Name, Network IP และ Subnet Mask ให้ถูกต้อง', 'error'); return;
+      }
+      if (!node.dhcpPools) node.dhcpPools = {};
+      node.dhcpPools[name] = { name, network, mask, defaultRouter, dnsServer, domainName: '' };
+      sbRecordEqIos(node, [
+        `${node.name}(config)# ip dhcp pool ${name}`,
+        `${node.name}(dhcp-config)# network ${network} ${mask}`,
+        ...(defaultRouter ? [`${node.name}(dhcp-config)# default-router ${defaultRouter}`] : []),
+        ...(dnsServer ? [`${node.name}(dhcp-config)# dns-server ${dnsServer}`] : [])
+      ]);
+      sfxSuccess(); sbShowToast(`บันทึก DHCP Pool "${name}" แล้ว`, 'success'); sbRenderUI(); renderPtModal();
+    });
+    bodyEl.querySelectorAll('.pt-del-pool').forEach(b => b.addEventListener('click', () => {
+      const pn = b.getAttribute('data-del-pool');
+      if (node.dhcpPools) delete node.dhcpPools[pn];
+      sbRecordEqIos(node, [`${node.name}(config)# no ip dhcp pool ${pn}`]);
+      sfxClick(); sbRenderUI(); renderPtModal();
+    }));
+    const addExclBtn = document.getElementById('ptAddExclBtn');
+    if (addExclBtn) addExclBtn.addEventListener('click', () => {
+      const start = document.getElementById('ptExclStart').value.trim();
+      const end = document.getElementById('ptExclEnd').value.trim() || start;
+      if (ipToInt(start) === null || ipToInt(end) === null) { sfxError(); sbShowToast('รูปแบบ IP ที่ต้องการ Exclude ไม่ถูกต้อง', 'error'); return; }
+      if (!node.dhcpExcluded) node.dhcpExcluded = [];
+      node.dhcpExcluded.push({ start, end });
+      sbRecordEqIos(node, [`${node.name}(config)# ip dhcp excluded-address ${start}${end !== start ? ' ' + end : ''}`]);
+      sfxSnap(); renderPtModal();
+    });
+    bodyEl.querySelectorAll('.pt-del-excl').forEach(b => b.addEventListener('click', () => {
+      const idx = Number(b.getAttribute('data-del-excl'));
+      const rem = (node.dhcpExcluded || []).splice(idx, 1)[0];
+      if (rem) sbRecordEqIos(node, [`${node.name}(config)# no ip dhcp excluded-address ${rem.start}${rem.end && rem.end !== rem.start ? ' ' + rem.end : ''}`]);
+      sfxClick(); renderPtModal();
+    }));
+    const clrBind = document.getElementById('ptClearBindBtn');
+    if (clrBind) clrBind.addEventListener('click', () => {
+      node.dhcpBindings = [];
+      sbRecordEqIos(node, [`${node.name}# clear ip dhcp binding *`]);
+      sfxClick(); renderPtModal();
     });
     const srAdd = document.getElementById('ptSrAddBtn');
     if (srAdd) srAdd.addEventListener('click', () => {
@@ -5713,11 +6359,16 @@
         const ip = document.getElementById('ptRIfIp').value.trim();
         const mk = document.getElementById('ptRIfMask').value.trim();
         const desc = document.getElementById('ptRIfDesc').value.trim();
-        if (ip && (ipToInt(ip) === null || ipToInt(mk) === null)) {
-          sfxError(); sbShowToast('รูปแบบ IP หรือ Mask ไม่ถูกต้อง', 'error'); return;
+        const helper = document.getElementById('ptRIfHelper') ? document.getElementById('ptRIfHelper').value.trim() : '';
+        if ((ip && (ipToInt(ip) === null || ipToInt(mk) === null)) || (helper && ipToInt(helper) === null)) {
+          sfxError(); sbShowToast('รูปแบบ IP / Mask / Helper-Address ไม่ถูกต้อง', 'error'); return;
         }
-        inf.ip = ip; inf.mask = mk; inf.description = desc;
-        sbRecordEqIos(node, [`${node.name}(config)# interface ${ifn}`, ip ? `${node.name}(config-if)# ip address ${ip} ${mk}` : `${node.name}(config-if)# no ip address`]);
+        inf.ip = ip; inf.mask = mk; inf.description = desc; inf.helperAddress = helper;
+        sbRecordEqIos(node, [
+          `${node.name}(config)# interface ${ifn}`,
+          ip ? `${node.name}(config-if)# ip address ${ip} ${mk}` : `${node.name}(config-if)# no ip address`,
+          ...(helper ? [`${node.name}(config-if)# ip helper-address ${helper}`] : [])
+        ]);
         sfxSuccess(); sbShowToast(`บันทึกค่า ${ifn} เรียบร้อย`, 'success'); sbRenderUI(); renderPtModal();
       });
     }
@@ -5769,11 +6420,17 @@
       badgeEl.className = 'mono text-[10px] px-2 py-0.5 rounded-md bg-indigo-500/15 border border-indigo-400/35 text-indigo-200 shrink-0';
       dotEl.className = 'w-2.5 h-2.5 rounded-full bg-indigo-400 shadow-[0_0_8px_#818CF8] shrink-0';
 
+      const isDhcp = node.ipMode === 'dhcp';
       bodyEl.innerHTML = `
         ${openPtBtnHtml}
         <button id="sbOpenPcCmdQuick" type="button" class="w-full py-1.5 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 text-xs font-semibold mono transition">
           C:\&gt; เปิด Command Prompt (ping / ipconfig)
         </button>
+        <div class="grid grid-cols-2 gap-1 bg-slate-950/90 p-1 rounded-xl border border-slate-800">
+          <button id="sbPcModeStaticBtn" type="button" class="py-1 rounded-lg text-[11px] font-semibold mono transition ${!isDhcp ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/40' : 'text-slate-400 hover:text-slate-200'}">Static</button>
+          <button id="sbPcModeDhcpBtn" type="button" class="py-1 rounded-lg text-[11px] font-semibold mono transition ${isDhcp ? 'bg-amber-500/20 text-amber-200 border border-amber-400/45' : 'text-slate-400 hover:text-slate-200'}">DHCP</button>
+        </div>
+        ${isDhcp && node.dhcpStatus ? `<div class="mono text-[10px] px-2.5 py-1.5 rounded-lg border ${node.dhcpStatus.includes('successful') ? 'bg-emerald-950/40 border-emerald-500/35 text-emerald-300' : 'bg-rose-950/40 border-rose-500/35 text-rose-300'}">${escapeHtml(node.dhcpStatus)}</div>` : ''}
         <div class="space-y-2 pt-1 border-t border-slate-800/80">
           <div>
             <label class="block text-[11px] text-slate-400 mb-1">ชื่อเครื่อง (Hostname)</label>
@@ -5781,17 +6438,20 @@
           </div>
           <div>
             <label class="block text-[11px] text-slate-400 mb-1">IPv4 Address</label>
-            <input id="sbPcIp" type="text" value="${escapeHtml(node.ip)}" class="tech-input w-full rounded-lg px-2.5 py-1.5 text-xs mono text-cyan-200">
+            <input id="sbPcIp" type="text" value="${escapeHtml(node.ip)}" ${isDhcp ? 'disabled' : ''} class="tech-input w-full rounded-lg px-2.5 py-1.5 text-xs mono ${isDhcp ? 'text-amber-200 opacity-80' : 'text-cyan-200'}">
           </div>
           <div>
             <label class="block text-[11px] text-slate-400 mb-1">Subnet Mask</label>
-            <input id="sbPcMask" type="text" value="${escapeHtml(node.mask)}" class="tech-input w-full rounded-lg px-2.5 py-1.5 text-xs mono text-slate-200">
+            <input id="sbPcMask" type="text" value="${escapeHtml(node.mask)}" ${isDhcp ? 'disabled' : ''} class="tech-input w-full rounded-lg px-2.5 py-1.5 text-xs mono ${isDhcp ? 'text-slate-400 opacity-80' : 'text-slate-200'}">
           </div>
           <div>
             <label class="block text-[11px] text-slate-400 mb-1">Default Gateway</label>
-            <input id="sbPcGw" type="text" value="${escapeHtml(node.gw)}" class="tech-input w-full rounded-lg px-2.5 py-1.5 text-xs mono text-emerald-200">
+            <input id="sbPcGw" type="text" value="${escapeHtml(node.gw)}" ${isDhcp ? 'disabled' : ''} class="tech-input w-full rounded-lg px-2.5 py-1.5 text-xs mono ${isDhcp ? 'text-emerald-300/80 opacity-80' : 'text-emerald-200'}">
           </div>
-          <button id="sbPcSaveBtn" type="button" class="w-full py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/40 text-cyan-200 text-xs font-semibold transition">บันทึกค่า IP ด่วน</button>
+          ${isDhcp
+            ? '<button id="sbPcRenewQuickBtn" type="button" class="w-full py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/45 text-amber-200 text-xs font-semibold transition">↻ Renew DHCP</button>'
+            : '<button id="sbPcSaveBtn" type="button" class="w-full py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/40 text-cyan-200 text-xs font-semibold transition">บันทึกค่า IP ด่วน</button>'
+          }
         </div>
         <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-2.5 text-[11px] space-y-1 mono">
           <div class="text-slate-400">การเชื่อมต่อ: <span class="text-slate-200">${pcInfo.connected && pcInfo.peer ? `${escapeHtml(pcInfo.peer.name)} (${pcInfo.peerPort})` : 'ยังไม่ต่อสาย'}</span></div>
@@ -5804,7 +6464,12 @@
 
       document.getElementById('sbOpenPtWinBtn').addEventListener('click', () => { ensureAudio(); sfxClick(); ptWin.pcApp = 'ip'; openPtModal(node.id, 'desktop'); });
       document.getElementById('sbOpenPcCmdQuick').addEventListener('click', () => { ensureAudio(); sfxClick(); ptWin.pcApp = 'cmd'; openPtModal(node.id, 'desktop'); });
-      document.getElementById('sbPcSaveBtn').addEventListener('click', () => {
+      document.getElementById('sbPcModeStaticBtn').addEventListener('click', () => { ensureAudio(); sfxClick(); node.ipMode = 'static'; node.dhcpStatus = ''; sbRenderInspector(); });
+      document.getElementById('sbPcModeDhcpBtn').addEventListener('click', () => { ensureAudio(); sbRequestDhcpLease(node, false); sbRenderInspector(); });
+      const renewQ = document.getElementById('sbPcRenewQuickBtn');
+      if (renewQ) renewQ.addEventListener('click', () => { ensureAudio(); sbRequestDhcpLease(node, false); sbRenderInspector(); });
+      const saveBtn = document.getElementById('sbPcSaveBtn');
+      if (saveBtn) saveBtn.addEventListener('click', () => {
         ensureAudio();
         const nm = document.getElementById('sbPcName').value.trim();
         const ip = document.getElementById('sbPcIp').value.trim();
@@ -5940,8 +6605,14 @@
       });
     } else {
       const subKeys = Object.keys(node.subinterfaces);
+      const poolCount = Object.keys(node.dhcpPools || {}).length;
+      const bindCount = (node.dhcpBindings || []).length;
       bodyEl.innerHTML = `
         ${tabBarHtml}
+        <button id="sbOpenDhcpQuickBtn" type="button" class="w-full py-1.5 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-200 text-xs font-semibold flex items-center justify-between transition">
+          <span>⚙ DHCP Server Pools</span>
+          <span class="mono text-[10px]">${poolCount} Pool · ${bindCount} Lease</span>
+        </button>
         <div class="space-y-2">
           <div class="text-[11px] font-semibold text-slate-300">Physical Interfaces</div>
           ${Object.keys(node.interfaces).map(ifn => {
@@ -5972,6 +6643,7 @@
         </div>
       `;
 
+      document.getElementById('sbOpenDhcpQuickBtn').addEventListener('click', () => { ensureAudio(); sfxClick(); openPtModal(node.id, 'config'); ptWin.subPage = 'dhcp'; renderPtModal(); });
       document.getElementById('sbOpenSubifBtn').addEventListener('click', () => { ensureAudio(); sfxClick(); openPtModal(node.id, 'config'); ptWin.subPage = 'subif'; renderPtModal(); });
       bodyEl.querySelectorAll('.sb-r-toggle').forEach(btn => btn.addEventListener('click', () => {
         ensureAudio(); sfxClick(); const ifn = btn.getAttribute('data-r-toggle'); node.interfaces[ifn].up = !node.interfaces[ifn].up; sbRenderInspector();
